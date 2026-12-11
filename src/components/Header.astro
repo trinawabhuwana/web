@@ -8,6 +8,8 @@ const isDokumen = pathname.includes("/dokumen");
 const isSilsilah = pathname.includes("/silsilah");
 const isSuburin = pathname.includes("/suburin");
 const isP3K = pathname.includes("/p3k");
+const isSOS = pathname.includes("/sos");
+const isApp = isP3K || isSOS;
 const isBerita = pathname.includes("/berita") || pathname.includes("/artikel");
 const isPendaftaran = pathname.includes("/pendaftaran");
 const isTestimoni = pathname.includes("/testimoni");
@@ -30,6 +32,14 @@ const appItems = [
     icon: "medical_services",
     isExternal: false,
     badge: "Web App",
+  },
+  {
+    title: "SOS & GPS Pendakian",
+    desc: "Ambil koordinat GPS satelit tanpa internet & kirim SMS darurat ke basecamp (install PWA)",
+    href: `${base}/sos`,
+    icon: "my_location",
+    isExternal: false,
+    badge: "PWA Offline",
   },
 ];
 
@@ -407,7 +417,7 @@ const quickCategories = [
           type="button"
           class:list={[
             "inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-sm transition-all duration-200 cursor-pointer",
-            isP3K
+            isApp
               ? "bg-[#FF8000] text-white font-extrabold shadow-md shadow-[#FF8000]/30"
               : "text-white/90 hover:text-white hover:bg-white/15 font-medium group-hover:bg-white/15 group-hover:text-white",
           ]}

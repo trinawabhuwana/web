@@ -1,0 +1,28 @@
+{
+  "id": "tnb-sos-pendakian",
+  "name": "SOS & GPS Pendakian — Trinawa Bhuwana",
+  "short_name": "SOS TNB",
+  "description": "Aplikasi offline-first ambil koordinat GPS dan kirim SMS darurat tanpa internet untuk pendakian KPA Trinawa Bhuwana SMAN 39 Jakarta.",
+  "start_url": "./sos",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04342b",
+  "theme_color": "#065143",
+  "lang": "id",
+  "categories": ["navigation", "utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/sos-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/sos-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
