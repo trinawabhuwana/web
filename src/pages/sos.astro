@@ -6,6 +6,10 @@ import Layout from "../layouts/Layout.astro";
 const SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbz4zzCoO3up93kasnqxpcFq4swiBYyg1WGUAwtdE0Hr41ewTzMrDMBnY0ccSwyvPsM/exec";
 
+// OAuth 2.0 Web Client ID dari Google Cloud Console
+const GOOGLE_CLIENT_ID =
+  "761690198074-vdv26m7q36et3di1altjelu89j974705.apps.googleusercontent.com";
+
 const JAVA_MOUNTAINS = [
   {
     region: "Jawa Barat & Banten",
@@ -69,477 +73,558 @@ const JAVA_MOUNTAINS = [
 ---
 
 <Layout
-  title="SOS & GPS Pendakian (PWA Offline) - KPA Trinawa Bhuwana SMAN 39"
-  description="Aplikasi darurat pendakian offline-first (PWA) untuk umum: verifikasi email OTP, simpan 2 kontak darurat, ambil koordinat GPS satelit tanpa internet, dan kirim SMS koordinat."
+  title="SMS Loc (PWA Offline) - KPA Trinawa Bhuwana SMAN 39"
+  description="SMS Loc: Aplikasi pendakian offline-first (PWA) untuk umum — ambil koordinat GPS satelit tanpa internet dan kirim SMS darurat ke 2 kontak tujuan."
   manifest={`${base}/sos-manifest.webmanifest`}
-  themeColor="#065143"
+  themeColor="#FF8000"
 >
-  <main class="w-full pt-20 pb-16 bg-slate-50 flex flex-col min-h-screen text-slate-800">
-    <!-- TOP HEADER & STATUS BAR -->
-    <section class="w-full bg-gradient-to-br from-[#04342b] via-[#065143] to-[#04342b] text-white border-b border-white/10">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <!-- Breadcrumb -->
-        <div class="flex items-center gap-2 mb-3 text-xs text-white/70">
-          <a href={`${base}/`} class="hover:text-[#FF8000] transition-colors">Beranda</a>
+  <style is:global>
+    /* Saat dibuka sebagai PWA ter-install (Android/iOS standalone atau ?mode=pwa):
+       sembunyikan total Header navigasi Trinawa, Footer, banner web, dan stepper */
+    @media (display-mode: standalone) {
+      header,
+      footer,
+      #sos-web-header,
+      #sos-stepper-bar {
+        display: none !important;
+      }
+      #sos-main-wrapper {
+        padding-top: 1rem !important;
+        padding-bottom: 2rem !important;
+      }
+    }
+    html.is-pwa-app header,
+    html.is-pwa-app footer,
+    html.is-pwa-app #sos-web-header,
+    html.is-pwa-app #sos-stepper-bar {
+      display: none !important;
+    }
+    html.is-pwa-app #sos-main-wrapper {
+      padding-top: 1rem !important;
+      padding-bottom: 2rem !important;
+    }
+  </style>
+
+  <script is:inline>
+    (() => {
+      const isPwa =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true ||
+        new URLSearchParams(window.location.search).get("mode") === "pwa";
+      if (isPwa) {
+        document.documentElement.classList.add("is-pwa-app");
+      }
+    })();
+  </script>
+
+  <main
+    id="sos-main-wrapper"
+    class="w-full pt-20 pb-16 bg-gradient-to-b from-[#FF8000] via-[#ff8f1f] to-[#e66a00] flex flex-col min-h-screen text-slate-900"
+  >
+    <!-- TOP HEADER (Hanya tampil di browser biasa, hilang di PWA) -->
+    <section
+      id="sos-web-header"
+      class="w-full bg-black/15 border-b border-black/10 text-black"
+    >
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5">
+        <div class="flex items-center gap-2 mb-2 text-xs text-black/75 font-semibold">
+          <a href={`${base}/`} class="hover:underline">
+            Beranda
+          </a>
           <span>/</span>
           <span>App</span>
           <span>/</span>
-          <span class="text-[#FF8000] font-bold">SOS &amp; GPS Pendakian</span>
+          <span class="font-extrabold text-black">SMS Loc</span>
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex items-start gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-[#FF8000] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#FF8000]/30">
-              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <circle cx="12" cy="12" r="3" />
-                <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
-                <circle cx="12" cy="12" r="8" stroke-opacity="0.45" />
-              </svg>
-            </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <img
+              src={`${base}/icons/sos-icon-192.png`}
+              alt="SMS Loc Icon"
+              class="w-12 h-12 rounded-2xl shadow-md border-2 border-white/60 shrink-0"
+            />
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-xl sm:text-2xl font-extrabold uppercase tracking-tight leading-tight">
-                  SOS &amp; GPS Pendakian
+                <h1 class="text-xl sm:text-2xl font-extrabold uppercase tracking-tight leading-tight text-black">
+                  SMS Loc
                 </h1>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 border border-white/20 text-emerald-200">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black text-[#FF8000]">
                   PWA Offline • Umum
                 </span>
               </div>
-              <p class="text-xs sm:text-sm text-white/80 mt-1">
-                Gratis untuk semua pendaki — ambil koordinat GPS satelit tanpa internet &amp; kirim SMS darurat ke 2 kontak tujuan.
+              <p class="text-xs sm:text-sm text-black/80 font-medium mt-0.5">
+                Registrasi pendakian, ambil koordinat GPS tanpa sinyal &amp;
+                kirim SMS darurat.
               </p>
             </div>
           </div>
 
-          <!-- Status Chips -->
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <span
-              id="badge-network"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs font-bold"
-            >
-              <span id="dot-network" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/80 text-white text-xs font-bold">
+              <span
+                id="dot-network"
+                class="w-2 h-2 rounded-full bg-emerald-400"
+              ></span>
               <span id="text-network">Online</span>
             </span>
-            <span
-              id="badge-pwa"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs font-bold text-white/85"
-            >
-              <span id="dot-pwa" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/80 text-white text-xs font-bold">
+              <span
+                id="dot-pwa"
+                class="w-2 h-2 rounded-full bg-amber-400"
+              ></span>
               <span id="text-pwa">Menyiapkan Offline...</span>
             </span>
           </div>
         </div>
-
-        <!-- PWA INSTALL BANNER -->
-        <div
-          id="install-banner"
-          class="mt-4 p-3.5 rounded-2xl bg-black/25 border border-[#FF8000]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div class="flex items-start gap-2.5 text-xs text-white/90 leading-relaxed">
-            <svg class="w-5 h-5 text-[#FF8000] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-            </svg>
-            <div>
-              <strong class="text-white">Wajib Install (PWA) Sebelum Naik Gunung!</strong>
-              <p class="text-white/75 mt-0.5">
-                Simpan ke Layar Utama (Home Screen) saat masih ada internet agar app tetap bisa dibuka saat 0 sinyal.
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button
-              id="btn-install-pwa"
-              type="button"
-              class="hidden px-4 py-2 rounded-xl bg-[#FF8000] hover:bg-amber-500 text-white text-xs font-extrabold uppercase tracking-wider shadow-md transition-all cursor-pointer"
-            >
-              Install App
-            </button>
-            <button
-              id="btn-ios-guide"
-              type="button"
-              class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-all cursor-pointer"
-            >
-              Cara Install
-            </button>
-          </div>
-        </div>
-
-        <!-- iOS / Manual Install Guide Collapsible -->
-        <div
-          id="ios-guide-box"
-          class="hidden mt-3 p-4 rounded-2xl bg-white/10 border border-white/15 text-xs text-white/90 space-y-2"
-        >
-          <div class="flex items-center justify-between">
-            <strong class="text-[#FF8000] uppercase tracking-wider">Panduan Install ke Layar Utama</strong>
-            <button id="btn-close-guide" type="button" class="text-white/70 hover:text-white font-bold cursor-pointer">Tutup ✕</button>
-          </div>
-          <p><strong>Android (Chrome):</strong> Tekan tombol <em>Install App</em> di atas, atau klik menu titik tiga (⋮) di kanan atas browser → pilih <strong>Tambahkan ke layar utama / Install app</strong>.</p>
-          <p><strong>iPhone (Safari):</strong> Tekan tombol <strong>Share (ikon kotak panah ke atas)</strong> di bawah → geser ke bawah → pilih <strong>Add to Home Screen</strong> → ketuk <strong>Add</strong>.</p>
-          <p class="text-emerald-200">Tips: Setelah ter-install, uji coba nyalakan <strong>Mode Pesawat</strong> lalu buka ikon <strong>SOS TNB</strong> untuk memastikan sudah 100% siap offline.</p>
-        </div>
       </div>
     </section>
 
-    <!-- FULL-SCREEN GPS CHECK GATE (Tampil sebelum form terbuka) -->
-    <section
-      id="gps-fullscreen-gate"
-      class="fixed inset-0 z-50 bg-gradient-to-br from-[#04342b] via-[#065143] to-[#021d18] text-white flex items-center justify-center p-5 overflow-y-auto"
-    >
-      <div class="max-w-md w-full bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
-        <div
-          id="gps-gate-icon"
-          class="w-20 h-20 mx-auto rounded-3xl bg-[#FF8000] text-black flex items-center justify-center shadow-lg shadow-[#FF8000]/30"
-        >
-          <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <circle cx="12" cy="12" r="3" />
-            <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
-            <circle cx="12" cy="12" r="8" stroke-opacity="0.45" />
-          </svg>
-        </div>
-
-        <div class="space-y-2">
-          <span
-            id="gps-gate-badge"
-            class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-[#FF8000]/20 text-[#FF8000] border border-[#FF8000]/40"
-          >
-            Pengecekan Wajib • GPS Satelit
-          </span>
-          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
-            Aktifkan &amp; Tes GPS Terlebih Dahulu
-          </h2>
-          <p id="gps-gate-desc" class="text-xs sm:text-sm text-white/80 leading-relaxed">
-            Sebelum mengisi data pra-pendakian, kami perlu memastikan <strong>GPS di HP Anda aktif dan berfungsi normal</strong> agar dapat mengambil koordinat saat darurat tanpa sinyal.
-          </p>
-        </div>
-
-        <p
-          id="gps-gate-error"
-          class="hidden p-3 rounded-2xl bg-red-500/20 border border-red-400/50 text-xs text-red-100 font-semibold text-left"
-        ></p>
-
-        <button
-          id="btn-check-gps-gate"
-          type="button"
-          class="w-full py-4 px-6 rounded-2xl bg-[#FF8000] hover:bg-amber-500 disabled:opacity-60 text-black font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-[#FF8000]/30 transition-all cursor-pointer"
-        >
-          Izinkan &amp; Tes GPS Sekarang
-        </button>
-
-        <a
-          href={`${base}/`}
-          class="inline-block text-xs text-white/60 hover:text-white underline transition-colors"
-        >
-          ← Kembali ke Beranda
-        </a>
-      </div>
-    </section>
-
-    <!-- MAIN APP CONTAINER (Baru tampil setelah GPS lolos cek) -->
-    <section id="main-app-container" class="hidden max-w-4xl w-full mx-auto px-4 sm:px-6 mt-5 flex-1">
-      <!-- HORIZONTAL TIMELINE STEPPER (2 LANGKAH) -->
-      <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-xs mb-5" role="tablist" aria-label="Tahapan Penggunaan Aplikasi">
-        <div class="relative flex items-start justify-between max-w-xl mx-auto">
+    <!-- MAIN CONTAINER -->
+    <section class="max-w-3xl w-full mx-auto px-4 sm:px-6 mt-5 flex-1">
+      <!-- 5-STEP HORIZONTAL TIMELINE STEPPER (Hilang di mode PWA) -->
+      <div
+        id="sos-stepper-bar"
+        class="bg-white/95 backdrop-blur rounded-3xl border border-black/10 p-3.5 sm:p-5 shadow-lg mb-5"
+        role="tablist"
+        aria-label="Tahapan SMS Loc"
+      >
+        <div class="relative flex items-start justify-between">
           <!-- Connector Track Background -->
-          <div class="absolute top-5 left-[25%] right-[25%] h-1 bg-slate-200 rounded-full z-0"></div>
+          <div class="absolute top-4 sm:top-5 left-[10%] right-[10%] h-1 bg-slate-200 rounded-full z-0"></div>
           <!-- Active Progress Track -->
           <div
             id="stepper-progress-bar"
-            class="absolute top-5 left-[25%] h-1 bg-[#065143] rounded-full z-0 transition-all duration-300"
+            class="absolute top-4 sm:top-5 left-[10%] h-1 bg-[#FF8000] rounded-full z-0 transition-all duration-300"
             style="width: 0%"
           ></div>
 
-          <!-- Step 1: Pra-Pendakian -->
-          <button
-            type="button"
-            data-tab="profile"
-            class="step-btn relative z-10 flex-1 flex flex-col items-center text-center group cursor-pointer focus:outline-none"
-          >
-            <div
-              id="step-circle-profile"
-              class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm border-2 transition-all bg-[#FF8000] border-[#FF8000] text-white shadow-md shadow-[#FF8000]/25"
-            >
-              1
+          {[
+            { num: 1, key: "step1", label: "Izinkan GPS" },
+            { num: 2, key: "step2", label: "SSO" },
+            { num: 3, key: "step3", label: "Form" },
+            { num: 4, key: "step4", label: "Install" },
+            { num: 5, key: "step5", label: "Install Sukses" },
+          ].map((s) => (
+            <div class="relative z-10 flex-1 flex flex-col items-center text-center">
+              <div
+                id={`step-circle-${s.key}`}
+                class:list={[
+                  "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-extrabold text-xs sm:text-sm border-2 transition-all",
+                  s.num === 1
+                    ? "bg-[#FF8000] border-[#FF8000] text-black shadow-md"
+                    : "bg-white border-slate-300 text-slate-400",
+                ]}
+              >
+                {s.num}
+              </div>
+              <span
+                id={`step-label-${s.key}`}
+                class:list={[
+                  "mt-1.5 text-[10px] sm:text-xs leading-tight",
+                  s.num === 1
+                    ? "font-extrabold text-black"
+                    : "font-bold text-slate-400",
+                ]}
+              >
+                {s.label}
+              </span>
             </div>
-            <span id="step-label-profile" class="mt-2 text-xs sm:text-sm font-extrabold text-[#065143] leading-tight">
-              Pra-Pendakian
-            </span>
-            <span class="text-[10px] text-slate-500 mt-0.5 hidden sm:block">
-              Cek GPS, OTP, 2 WA &amp; Install PWA
-            </span>
-          </button>
-
-          <!-- Step 2: Selesai / Terima Kasih -->
-          <button
-            id="step-btn-sos"
-            type="button"
-            data-tab="thankyou"
-            disabled
-            class="step-btn relative z-10 flex-1 flex flex-col items-center text-center group cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none"
-          >
-            <div
-              id="step-circle-thankyou"
-              class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm border-2 transition-all bg-white border-slate-300 text-slate-500 group-hover:border-[#065143]"
-            >
-              2
-            </div>
-            <span id="step-label-thankyou" class="mt-2 text-xs sm:text-sm font-bold text-slate-600 leading-tight">
-              Selesai (Terima Kasih)
-            </span>
-            <span class="text-[10px] text-slate-400 mt-0.5 hidden sm:block">
-              Pengingat &amp; persiapan pendakian
-            </span>
-          </button>
+          ))}
         </div>
       </div>
 
       <!-- ============================================================ -->
-      <!-- STEP 1: DATA PRA-PENDAKIAN (TAB PERTAMA)                     -->
+      <!-- STEP 1: IZINKAN GPS                                          -->
       <!-- ============================================================ -->
-      <div id="panel-profile" class="tab-panel space-y-5">
-        <form id="profile-form" novalidate class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
-          <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#FF8000]">Langkah 1 dari 2</span>
-              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
-                Data Pra-Pendakian, Verifikasi Email OTP &amp; 2 Kontak Darurat
-              </h2>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Lengkapi data &amp; verifikasi email sebelum naik gunung. Kirim data ke database kami terlebih dahulu untuk mengaktifkan tombol <strong>Simpan di HP (Offline)</strong>.
-              </p>
-            </div>
-            <span
-              id="gps-verified-pill"
-              class="self-start sm:self-center shrink-0 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold"
+      <div id="panel-step1" class="tab-panel">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-black/10 text-center space-y-5">
+          <div class="w-20 h-20 mx-auto rounded-3xl bg-[#FF8000] text-black flex items-center justify-center shadow-lg shadow-[#FF8000]/30">
+            <svg
+              class="w-10 h-10"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.2"
             >
-              ✓ GPS Aktif
-            </span>
+              <circle cx="12" cy="12" r="3" />
+              <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+              <circle cx="12" cy="12" r="8" stroke-opacity="0.4" />
+            </svg>
           </div>
 
-          <fieldset id="profile-fieldset" class="space-y-5">
+          <div class="space-y-2 max-w-md mx-auto">
+            <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-amber-100 text-amber-900">
+              Langkah 1 dari 5 • Cek GPS
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Izinkan &amp; Tes GPS Perangkat
+            </h2>
+            <p
+              id="gps-gate-desc"
+              class="text-xs sm:text-sm text-slate-600 leading-relaxed"
+            >
+              Sebelum mendaftar, kami perlu memastikan{" "}
+              <strong>GPS di HP Anda aktif dan berfungsi normal</strong> agar
+              dapat mengambil koordinat saat darurat tanpa sinyal.
+            </p>
+          </div>
+
+          <div
+            id="gps-gate-error"
+            class="hidden max-w-md mx-auto p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold text-left"
+          ></div>
+
+          <div class="max-w-sm mx-auto">
+            <button
+              id="btn-check-gps-gate"
+              type="button"
+              class="w-full py-4 px-6 rounded-2xl bg-[#FF8000] hover:bg-amber-600 disabled:opacity-60 text-black font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-[#FF8000]/30 transition-all cursor-pointer"
+            >
+              Izinkan &amp; Tes GPS Sekarang
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- STEP 2: GOOGLE SSO                                           -->
+      <!-- ============================================================ -->
+      <div id="panel-step2" class="tab-panel hidden">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-black/10 text-center space-y-5">
+          <div class="w-16 h-16 mx-auto rounded-3xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg
+              class="w-8 h-8"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+              />
+            </svg>
+          </div>
+
+          <div class="space-y-2 max-w-md mx-auto">
+            <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-amber-100 text-amber-900">
+              Langkah 2 dari 5 • Verifikasi Akun
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Masuk dengan Akun Google (SSO)
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Verifikasi identitas email Anda dengan 1 klik melalui akun Google.
+              GPS Anda sudah terdeteksi aktif (
+              <span id="step2-gps-pill" class="font-bold text-emerald-700">
+                ✓ GPS OK
+              </span>
+              ).
+            </p>
+          </div>
+
+          <div class="flex flex-col items-center justify-center gap-3 py-2">
+            <div
+              id="google-signin-btn"
+              class="min-h-[44px] flex items-center justify-center"
+            ></div>
+            <div
+              id="sso-feedback"
+              class="hidden max-w-md w-full p-3 rounded-2xl text-xs font-semibold text-left"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- STEP 3: ISI FORM (TANPA WA LINK, CONTACT PICKER, 1 CTA)      -->
+      <!-- ============================================================ -->
+      <div id="panel-step3" class="tab-panel hidden">
+        <form
+          id="profile-form"
+          novalidate
+          class="bg-white rounded-3xl border border-black/10 p-5 sm:p-6 shadow-xl space-y-5"
+        >
+          <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#FF8000]">
+                Langkah 3 dari 5
+              </span>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                Lengkapi Data Pra-Pendakian
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Data akan langsung dikirim ke database kami sekaligus disimpan
+                di HP Anda untuk mode offline.
+              </p>
+            </div>
+            <button
+              id="btn-switch-google"
+              type="button"
+              class="self-start sm:self-center shrink-0 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              Ganti Akun Google
+            </button>
+          </div>
+
+          <!-- Verified Google Account Banner -->
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <span class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+              ✓
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                Email Terverifikasi (Google SSO)
+              </div>
+              <input
+                id="f-email"
+                name="email"
+                type="email"
+                readonly
+                class="w-full bg-transparent text-sm font-extrabold text-emerald-950 focus:outline-none truncate"
+              />
+            </div>
+          </div>
+
           <!-- Identitas Pendaki -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label for="f-nama" class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Pendaki *</label>
+              <label
+                for="f-nama"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Nama Lengkap Pendaki *
+              </label>
               <input
                 id="f-nama"
                 name="nama"
                 type="text"
                 autocomplete="name"
                 placeholder="Tilas Guar"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
               />
-              <p id="err-nama" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
+              <p
+                id="err-nama"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
 
             <div>
-              <label for="f-phone-hiker" class="block text-xs font-bold text-slate-700 mb-1">Nomor HP Pendaftar *</label>
+              <label
+                for="f-phone-hiker"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Nomor HP Pendaftar *
+              </label>
               <input
                 id="f-phone-hiker"
                 name="noHpPendaftar"
                 type="tel"
                 inputmode="tel"
                 autocomplete="tel"
-                placeholder="0812xxxxxxxx"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm font-mono"
+                placeholder="0856xxxxxxxx"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm font-mono"
               />
-              <p id="err-phone-hiker" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
+              <p
+                id="err-phone-hiker"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
 
             <div>
-              <label for="f-kota" class="block text-xs font-bold text-slate-700 mb-1">Asal Kota *</label>
+              <label
+                for="f-kota"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Asal Kota *
+              </label>
               <input
                 id="f-kota"
                 name="asalKota"
                 type="text"
-                placeholder="Contoh: Jakarta Timur / Bandung"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
+                placeholder="Contoh: Jakarta Timur"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
               />
-              <p id="err-kota" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
+              <p
+                id="err-kota"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
           </div>
 
-          <!-- Email + Verifikasi OTP (Header Orange, Text Hitam) -->
-          <div class="rounded-2xl border border-[#FF8000]/60 overflow-hidden bg-amber-50/40">
-            <div class="bg-[#FF8000] text-black px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-black"></span>
-                <span class="text-xs font-extrabold uppercase tracking-wider text-black">
-                  Verifikasi Email (Kode OTP) *
-                </span>
-              </div>
-              <span
-                id="badge-email-verified"
-                class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black text-[#FF8000] text-[10px] font-extrabold uppercase"
-              >
-                ✓ Email Terverifikasi
-              </span>
-            </div>
-
-            <div class="p-4 space-y-3">
-              <div class="flex flex-col sm:flex-row gap-2.5">
-                <div class="flex-1">
-                  <input
-                    id="f-email"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    placeholder="nama@email.com"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm"
-                  />
-                  <p id="err-email" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
-                </div>
-                <button
-                  id="btn-send-otp"
-                  type="button"
-                  disabled
-                  class="shrink-0 px-4 py-2.5 rounded-xl bg-[#065143] hover:bg-[#04342b] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-xs font-extrabold transition-all cursor-pointer h-[42px]"
-                  title="Isi Nama Lengkap terlebih dahulu untuk mengaktifkan tombol OTP"
-                >
-                  Kirim Kode OTP
-                </button>
-              </div>
-
-              <!-- OTP Input Row (shown after OTP sent) -->
-              <div id="otp-verify-row" class="hidden flex flex-col sm:flex-row gap-2.5 pt-1">
-                <div class="flex-1">
-                  <input
-                    id="f-otp"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="6"
-                    placeholder="Masukkan 6 digit kode OTP dari email"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm font-mono tracking-widest"
-                  />
-                </div>
-                <button
-                  id="btn-verify-otp"
-                  type="button"
-                  class="shrink-0 px-4 py-2.5 rounded-xl bg-[#FF8000] hover:bg-amber-600 disabled:opacity-50 text-black text-xs font-extrabold transition-all cursor-pointer h-[42px]"
-                >
-                  Verifikasi OTP
-                </button>
-              </div>
-
-              <div id="otp-feedback" class="hidden p-2.5 rounded-xl text-xs font-semibold"></div>
-            </div>
-          </div>
-
-          <!-- 2 Kontak Darurat Wajib (Nomor Indonesia + Tes WA) -->
-          <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-4">
+          <!-- 2 Kontak Darurat (Ambil dari Kontak HP + Input Manual) -->
+          <div class="p-4 rounded-2xl bg-amber-50 border border-[#FF8000]/40 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-[#FF8000]"></span>
-                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                  Minimal 2 Nomor HP Indonesia + Tes WA (Wajib)
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-950">
+                  2 Nomor Kontak Darurat Tujuan SMS (Wajib)
                 </span>
               </div>
               <span
-                id="badge-wa-verified"
-                class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold uppercase"
+                id="contact-picker-hint"
+                class="hidden text-[10px] font-bold text-emerald-700"
               >
-                ✓ 2 Nomor WA Terverifikasi
+                ✓ Mendukung Ambil dari Kontak HP
               </span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label for="f-target-phone-1" class="block text-xs font-bold text-slate-700 mb-1">Nomor HP / WA Darurat 1 (Utama) *</label>
-                <div class="flex gap-2">
+            <!-- Kontak 1 -->
+            <div class="p-3.5 rounded-xl bg-white border border-amber-200 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-800">
+                  Kontak Darurat 1 (Utama) *
+                </span>
+                <button
+                  id="btn-pick-contact-1"
+                  type="button"
+                  class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF8000] hover:bg-amber-600 text-black text-[11px] font-extrabold cursor-pointer transition-colors"
+                >
+                  <svg
+                    class="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                    />
+                  </svg>
+                  <span>Ambil dari Kontak HP</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="f-target-phone-1"
+                    class="block text-[11px] font-bold text-slate-600 mb-1"
+                  >
+                    Nomor HP Darurat 1 *
+                  </label>
                   <input
                     id="f-target-phone-1"
                     name="targetPhone1"
                     type="tel"
                     inputmode="tel"
-                    placeholder="0813xxxxxxxx"
-                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm font-mono"
+                    placeholder="0857xxxxxxxx"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm font-mono"
                   />
-                  <button
-                    id="btn-test-wa-1"
-                    type="button"
-                    class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold transition-colors cursor-pointer"
-                    title="Kirim link konfirmasi 1-klik via WhatsApp ke Kontak 1"
-                  >
-                    Kirim Link WA 1
-                  </button>
+                  <p
+                    id="err-phone-1"
+                    class="hidden text-[11px] text-red-600 font-semibold mt-1"
+                  ></p>
                 </div>
-                <div id="wrap-status-wa-1" class="hidden flex items-center justify-between gap-2 mt-1.5">
-                  <p id="status-wa-1" class="text-[11px] text-amber-700 font-semibold"></p>
-                  <button
-                    id="btn-check-wa-1"
-                    type="button"
-                    class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold cursor-pointer"
+                <div>
+                  <label
+                    for="f-target-name-1"
+                    class="block text-[11px] font-bold text-slate-600 mb-1"
                   >
-                    Cek Status
-                  </button>
+                    Nama Penerima 1 *
+                  </label>
+                  <input
+                    id="f-target-name-1"
+                    name="targetName1"
+                    type="text"
+                    placeholder="Contoh: Orang Tua / Basecamp"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
+                  />
+                  <p
+                    id="err-name-1"
+                    class="hidden text-[11px] text-red-600 font-semibold mt-1"
+                  ></p>
                 </div>
-                <p id="err-phone-1" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
               </div>
-              <div>
-                <label for="f-target-name-1" class="block text-xs font-bold text-slate-700 mb-1">Nama Penerima 1 *</label>
-                <input
-                  id="f-target-name-1"
-                  name="targetName1"
-                  type="text"
-                  placeholder="Contoh: Basecamp / Orang Tua"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm"
-                />
-                <p id="err-name-1" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
-              </div>
+            </div>
 
-              <div>
-                <label for="f-target-phone-2" class="block text-xs font-bold text-slate-700 mb-1">Nomor HP / WA Darurat 2 (Cadangan) *</label>
-                <div class="flex gap-2">
+            <!-- Kontak 2 -->
+            <div class="p-3.5 rounded-xl bg-white border border-amber-200 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-800">
+                  Kontak Darurat 2 (Cadangan) *
+                </span>
+                <button
+                  id="btn-pick-contact-2"
+                  type="button"
+                  class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF8000] hover:bg-amber-600 text-black text-[11px] font-extrabold cursor-pointer transition-colors"
+                >
+                  <svg
+                    class="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                    />
+                  </svg>
+                  <span>Ambil dari Kontak HP</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="f-target-phone-2"
+                    class="block text-[11px] font-bold text-slate-600 mb-1"
+                  >
+                    Nomor HP Darurat 2 *
+                  </label>
                   <input
                     id="f-target-phone-2"
                     name="targetPhone2"
                     type="tel"
                     inputmode="tel"
-                    placeholder="0812xxxxxxxx"
-                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm font-mono"
+                    placeholder="0815xxxxxxxx"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm font-mono"
                   />
-                  <button
-                    id="btn-test-wa-2"
-                    type="button"
-                    class="shrink-0 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold transition-colors cursor-pointer"
-                    title="Kirim link konfirmasi 1-klik via WhatsApp ke Kontak 2"
-                  >
-                    Kirim Link WA 2
-                  </button>
+                  <p
+                    id="err-phone-2"
+                    class="hidden text-[11px] text-red-600 font-semibold mt-1"
+                  ></p>
                 </div>
-                <div id="wrap-status-wa-2" class="hidden flex items-center justify-between gap-2 mt-1.5">
-                  <p id="status-wa-2" class="text-[11px] text-amber-700 font-semibold"></p>
-                  <button
-                    id="btn-check-wa-2"
-                    type="button"
-                    class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold cursor-pointer"
+                <div>
+                  <label
+                    for="f-target-name-2"
+                    class="block text-[11px] font-bold text-slate-600 mb-1"
                   >
-                    Cek Status
-                  </button>
+                    Nama Penerima 2 *
+                  </label>
+                  <input
+                    id="f-target-name-2"
+                    name="targetName2"
+                    type="text"
+                    placeholder="Contoh: Keluarga / Teman"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
+                  />
+                  <p
+                    id="err-name-2"
+                    class="hidden text-[11px] text-red-600 font-semibold mt-1"
+                  ></p>
                 </div>
-                <p id="err-phone-2" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
-              </div>
-              <div>
-                <label for="f-target-name-2" class="block text-xs font-bold text-slate-700 mb-1">Nama Penerima 2 *</label>
-                <input
-                  id="f-target-name-2"
-                  name="targetName2"
-                  type="text"
-                  placeholder="Contoh: Keluarga / Teman / Korlap"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm"
-                />
-                <p id="err-name-2" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
               </div>
             </div>
           </div>
 
-          <!-- Rencana Pendakian (Dropdown Gunung Jawa, tanpa Status Pendakian) -->
+          <!-- Rencana Pendakian -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label for="f-gunung" class="block text-xs font-bold text-slate-700 mb-1">Pilih Gunung (Pulau Jawa) *</label>
+              <label
+                for="f-gunung"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Pilih Gunung (Pulau Jawa) *
+              </label>
               <select
                 id="f-gunung"
                 name="gunung"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm font-semibold"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm font-semibold"
               >
                 <option value="">— Pilih Gunung Tujuan —</option>
                 {JAVA_MOUNTAINS.map((group) => (
@@ -551,109 +636,138 @@ const JAVA_MOUNTAINS = [
                 ))}
                 <option value="Lainnya">Lainnya (Tulis manual)</option>
               </select>
-              <p id="err-gunung" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
+              <p
+                id="err-gunung"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
 
             <div>
-              <label for="f-jalur" class="block text-xs font-bold text-slate-700 mb-1">Jalur / Basecamp Pendakian</label>
+              <label
+                for="f-jalur"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Jalur / Basecamp Pendakian
+              </label>
               <input
                 id="f-jalur"
                 name="jalur"
                 type="text"
-                placeholder="Contoh: via Putri / via Selo / via Cibodas"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
+                placeholder="Contoh: via Putri / via Selo"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
               />
             </div>
 
             <div id="wrap-gunung-lainnya" class="hidden sm:col-span-2">
-              <label for="f-gunung-lainnya" class="block text-xs font-bold text-slate-700 mb-1">Nama Gunung Lainnya *</label>
+              <label
+                for="f-gunung-lainnya"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Nama Gunung Lainnya *
+              </label>
               <input
                 id="f-gunung-lainnya"
                 name="gunungLainnya"
                 type="text"
                 placeholder="Tulis nama gunung tujuan Anda"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#065143] focus:outline-none text-sm"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-[#FF8000] focus:outline-none text-sm"
               />
-              <p id="err-gunung-lainnya" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
+              <p
+                id="err-gunung-lainnya"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="f-jumlah" class="block text-xs font-bold text-slate-700 mb-1">Jumlah Tim</label>
-                <input
-                  id="f-jumlah"
-                  name="jumlahTim"
-                  type="number"
-                  min="1"
-                  max="100"
-                  value="1"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
-                />
-              </div>
-              <div>
-                <label for="f-goldar" class="block text-xs font-bold text-slate-700 mb-1">Gol. Darah</label>
-                <select
-                  id="f-goldar"
-                  name="golDarah"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
-                >
-                  <option value="-">-</option>
-                  <option value="A">A</option>
-                  <option value="B">B</option>
-                  <option value="AB">AB</option>
-                  <option value="O">O</option>
-                </select>
-              </div>
+            <div>
+              <label
+                for="f-tgl-naik"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Tanggal Berangkat *
+              </label>
+              <input
+                id="f-tgl-naik"
+                name="tglNaik"
+                type="date"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
+              />
+              <p
+                id="err-tgl-naik"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="f-tgl-naik" class="block text-xs font-bold text-slate-700 mb-1">Tanggal Berangkat *</label>
-                <input
-                  id="f-tgl-naik"
-                  name="tglNaik"
-                  type="date"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
-                />
-                <p id="err-tgl-naik" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
-              </div>
-              <div>
-                <label for="f-tgl-turun" class="block text-xs font-bold text-slate-700 mb-1">Tanggal Pulang *</label>
-                <input
-                  id="f-tgl-turun"
-                  name="tglTurun"
-                  type="date"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#065143] focus:outline-none text-sm"
-                />
-                <p id="err-tgl-turun" class="hidden text-[11px] text-red-600 font-semibold mt-1"></p>
-              </div>
-              <p id="err-tanggal" class="hidden col-span-2 text-[11px] text-red-600 font-semibold"></p>
+            <div>
+              <label
+                for="f-tgl-turun"
+                class="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Tanggal Pulang *
+              </label>
+              <input
+                id="f-tgl-turun"
+                name="tglTurun"
+                type="date"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#FF8000] focus:outline-none text-sm"
+              />
+              <p
+                id="err-tgl-turun"
+                class="hidden text-[11px] text-red-600 font-semibold mt-1"
+              ></p>
             </div>
+            <p
+              id="err-tanggal"
+              class="hidden sm:col-span-2 text-[11px] text-red-600 font-semibold"
+            ></p>
           </div>
 
           <!-- Foto Close-Up Pendaki (Wajib, otomatis dikompresi) -->
           <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="f-photo" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              <label
+                for="f-photo"
+                class="text-xs font-extrabold uppercase tracking-wider text-slate-700"
+              >
                 Foto Close-Up Wajah Pendaki (Wajib) *
               </label>
-              <span id="photo-size-badge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+              <span
+                id="photo-size-badge"
+                class="hidden px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold"
+              >
                 Terkompresi
               </span>
             </div>
             <p class="text-[11px] text-slate-500">
-              Ambil foto close-up wajah yang jelas untuk identifikasi tim SAR bila terjadi kondisi darurat. Foto otomatis dikompresi agar hemat ruang.
+              Ambil foto close-up wajah yang jelas untuk identifikasi tim SAR
+              bila terjadi kondisi darurat. Foto otomatis dikompresi agar hemat
+              ruang.
             </p>
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <div
                 id="photo-preview-box"
                 class="w-24 h-24 rounded-2xl bg-slate-200 border border-slate-300 overflow-hidden flex items-center justify-center shrink-0 text-slate-400"
               >
-                <svg id="photo-placeholder-icon" class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <svg
+                  id="photo-placeholder-icon"
+                  class="w-9 h-9"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                  />
                   <circle cx="12" cy="13" r="3" />
                 </svg>
-                <img id="photo-preview-img" src="" alt="Preview Foto Pendaki" class="hidden w-full h-full object-cover" />
+                <img
+                  id="photo-preview-img"
+                  src=""
+                  alt="Preview Foto Pendaki"
+                  class="hidden w-full h-full object-cover"
+                />
               </div>
               <div class="flex-1 w-full space-y-2">
                 <input
@@ -662,99 +776,161 @@ const JAVA_MOUNTAINS = [
                   type="file"
                   accept="image/*"
                   capture="user"
-                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-[#065143] file:text-white hover:file:bg-[#04342b] file:cursor-pointer cursor-pointer"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-black file:text-[#FF8000] hover:file:bg-slate-800 file:cursor-pointer cursor-pointer"
                 />
-                <p id="err-photo" class="hidden text-[11px] text-red-600 font-semibold"></p>
+                <p
+                  id="err-photo"
+                  class="hidden text-[11px] text-red-600 font-semibold"
+                ></p>
               </div>
             </div>
           </div>
 
           <!-- User Consent (Wajib) -->
-          <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+          <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1.5">
             <label class="flex items-start gap-3 text-xs text-slate-800 cursor-pointer select-none leading-relaxed">
               <input
                 id="f-consent"
                 name="userConsent"
                 type="checkbox"
-                class="w-4 h-4 mt-0.5 rounded accent-[#065143] shrink-0"
+                class="w-4 h-4 mt-0.5 rounded accent-[#FF8000] shrink-0"
               />
               <span>
-                <strong>Pernyataan Kebenaran Data (Wajib):</strong> Saya menyatakan bahwa seluruh data, foto close-up, dan 2 nomor kontak darurat yang saya masukkan adalah <strong>benar dan aktif</strong>, serta dapat digunakan untuk kepentingan keselamatan pendakian.
+                <strong>Pernyataan Kebenaran Data (Wajib):</strong> Saya
+                menyatakan bahwa seluruh data, foto close-up, dan 2 nomor kontak
+                darurat yang saya masukkan adalah{" "}
+                <strong>benar dan aktif</strong>, serta dapat digunakan untuk
+                kepentingan keselamatan pendakian.
               </span>
             </label>
-            <p id="err-consent" class="hidden text-[11px] text-red-600 font-semibold pl-7"></p>
+            <p
+              id="err-consent"
+              class="hidden text-[11px] text-red-600 font-semibold pl-7"
+            ></p>
           </div>
 
-          <!-- Form Action Buttons: Kirim ke database kami dahulu, baru Simpan Offline aktif -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <button
-              id="btn-save-and-sync"
-              type="button"
-              class="py-3.5 px-5 rounded-2xl bg-[#FF8000] hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md transition-all cursor-pointer"
-            >
-              1. Kirim ke Database Kami
-            </button>
+          <div
+            id="profile-feedback"
+            class="hidden p-3.5 rounded-xl text-xs font-semibold"
+          ></div>
 
-            <button
-              id="btn-save-local"
-              type="submit"
-              disabled
-              class="py-3.5 px-5 rounded-2xl bg-[#065143] hover:bg-[#04342b] disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md transition-all cursor-pointer"
-              title="Kirim data ke database kami terlebih dahulu"
-            >
-              2. Simpan di HP (Offline)
-            </button>
-          </div>
-
-          <p id="lock-offline-hint" class="text-[11px] text-slate-500 text-center">
-            🔒 Tombol <strong>Simpan di HP (Offline)</strong> otomatis aktif setelah email terverifikasi OTP &amp; data berhasil dikirim ke database kami.
-          </p>
-
-          <div id="profile-feedback" class="hidden p-3.5 rounded-xl text-xs font-semibold"></div>
-          </fieldset>
-
-          <!-- Next Step Button -->
-          <div class="pt-3 border-t border-slate-100 flex justify-end">
-            <button
-              id="btn-next-to-sos"
-              type="button"
-              disabled
-              class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-[#065143] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-xs font-extrabold transition-colors cursor-pointer"
-            >
-              <span>Lanjut ke Langkah 2 (Selesai)</span>
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </button>
-          </div>
+          <!-- SINGLE CTA: SIMPAN (Kirim ke Database + Simpan di HP) -->
+          <button
+            id="btn-save-all"
+            type="submit"
+            class="w-full py-4 px-6 rounded-2xl bg-black hover:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed text-[#FF8000] font-extrabold text-base uppercase tracking-wider shadow-lg transition-all cursor-pointer"
+          >
+            Simpan
+          </button>
         </form>
       </div>
 
       <!-- ============================================================ -->
-      <!-- STEP 2: THANK YOU PAGE SAJA (BERSIH, TANPA KOORDINAT/SMS)    -->
+      <!-- STEP 4: INSTALL APP (PWA)                                    -->
       <!-- ============================================================ -->
-      <div id="panel-thankyou" class="tab-panel hidden space-y-5">
-        <div class="bg-gradient-to-br from-[#065143] to-[#04342b] text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-emerald-700/40 space-y-6">
+      <div id="panel-step4" class="tab-panel hidden">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-black/10 space-y-5">
+          <div class="text-center space-y-3 max-w-md mx-auto">
+            <img
+              src={`${base}/icons/sos-icon-192.png`}
+              alt="SMS Loc App Icon"
+              class="w-20 h-20 mx-auto rounded-3xl shadow-lg border-2 border-[#FF8000]"
+            />
+            <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-amber-100 text-amber-900">
+              Langkah 4 dari 5 • Install Aplikasi
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Install SMS Loc ke Layar Utama HP
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Data Anda sudah aman tersimpan di database kami &amp; memori HP.
+              Sekarang <strong>install aplikasi SMS Loc</strong> agar tetap bisa
+              dibuka saat <strong>0 sinyal / tanpa internet</strong> di gunung!
+            </p>
+          </div>
+
+          <!-- Primary Install Button (Android Chrome) -->
+          <div class="max-w-md mx-auto space-y-3">
+            <button
+              id="btn-install-pwa"
+              type="button"
+              class="hidden w-full py-4 px-6 rounded-2xl bg-[#FF8000] hover:bg-amber-600 text-black font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-[#FF8000]/30 transition-all cursor-pointer"
+            >
+              Install Aplikasi SMS Loc Sekarang
+            </button>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2.5">
+              <div class="font-extrabold text-slate-900 uppercase tracking-wider text-[11px]">
+                Panduan Install Manual di HP:
+              </div>
+              <p>
+                <strong>Android (Chrome):</strong> Klik tombol{" "}
+                <em>Install Aplikasi</em> di atas, atau ketuk menu titik tiga (
+                <strong>⋮</strong>) di kanan atas browser → pilih{" "}
+                <strong>Tambahkan ke layar utama / Install app</strong>.
+              </p>
+              <p>
+                <strong>iPhone (Safari):</strong> Ketuk ikon{" "}
+                <strong>Share (kotak panah ke atas)</strong> di bawah layar →
+                geser ke bawah → pilih <strong>Add to Home Screen</strong> →
+                ketuk <strong>Add</strong>.
+              </p>
+            </div>
+
+            <button
+              id="btn-done-install"
+              type="button"
+              class="w-full py-3.5 px-6 rounded-2xl bg-black hover:bg-slate-900 text-[#FF8000] font-extrabold text-sm uppercase tracking-wider shadow-md transition-all cursor-pointer"
+            >
+              Sudah Install → Lanjut
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- STEP 5: THANK YOU PAGE                                       -->
+      <!-- ============================================================ -->
+      <div id="panel-step5" class="tab-panel hidden">
+        <div class="bg-slate-950 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-black/20 space-y-6">
           <div class="text-center space-y-3 max-w-xl mx-auto">
             <div class="w-16 h-16 mx-auto rounded-3xl bg-[#FF8000] text-black flex items-center justify-center shadow-lg shadow-[#FF8000]/30">
-              <svg class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              <svg
+                class="w-9 h-9"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.6"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M5 13l4 4L19 7"
+                />
               </svg>
             </div>
             <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#FF8000]">
-              Langkah 2 dari 2 • Pendaftaran Selesai
+              Langkah 5 dari 5 • Pendaftaran Selesai
             </span>
             <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
               Terima Kasih &amp; Selamat Mendaki!
             </h2>
-            <p class="text-xs sm:text-sm text-white/85 leading-relaxed">
-              Data pra-pendakian, foto close-up, dan 2 kontak darurat Anda sudah berhasil tercatat di database kami serta tersimpan di memori HP Anda.
+            <p class="text-xs sm:text-sm text-white/80 leading-relaxed">
+              Data pra-pendakian, foto close-up, dan 2 kontak darurat Anda sudah
+              berhasil tercatat di database kami serta tersimpan offline di HP
+              Anda.
             </p>
+
             <!-- ID Pendaftaran Badge -->
-            <div class="mt-3 inline-flex flex-col sm:flex-row items-center gap-2.5 px-5 py-3 rounded-2xl bg-black/30 border border-[#FF8000]/60">
+            <div class="mt-3 inline-flex flex-col sm:flex-row items-center gap-2.5 px-5 py-3 rounded-2xl bg-white/10 border border-[#FF8000]/60">
               <div class="text-left sm:text-center">
-                <div class="text-[10px] font-extrabold uppercase tracking-widest text-white/60">ID Pendaftaran Anda</div>
-                <div id="thankyou-reg-id" class="text-lg sm:text-xl font-mono font-extrabold text-[#FF8000] tracking-wider select-all">
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-white/60">
+                  ID Pendaftaran Anda
+                </div>
+                <div
+                  id="thankyou-reg-id"
+                  class="text-lg sm:text-xl font-mono font-extrabold text-[#FF8000] tracking-wider select-all"
+                >
                   —
                 </div>
               </div>
@@ -769,27 +945,38 @@ const JAVA_MOUNTAINS = [
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
-            <div class="p-4 rounded-2xl bg-white/10 border border-white/15">
-              <strong class="text-[#FF8000] block text-sm mb-1.5">1. Jaga Kesehatan &amp; Fisik</strong>
+            <div class="p-4 rounded-2xl bg-white/10 border border-white/10">
+              <strong class="text-[#FF8000] block text-sm mb-1.5">
+                1. Jaga Kesehatan &amp; Fisik
+              </strong>
               <p class="text-white/85 leading-relaxed">
-                Pastikan istirahat cukup sebelum berangkat, bawa obat pribadi, jaga asupan air, dan jangan memaksakan diri bila kondisi tubuh menurun di jalur.
+                Istirahat cukup sebelum berangkat, bawa obat pribadi, jaga
+                asupan air, dan jangan memaksakan diri bila kondisi tubuh
+                menurun di jalur.
               </p>
             </div>
-            <div class="p-4 rounded-2xl bg-white/10 border border-white/15">
-              <strong class="text-[#FF8000] block text-sm mb-1.5">2. Persiapan yang Matang</strong>
+            <div class="p-4 rounded-2xl bg-white/10 border border-white/10">
+              <strong class="text-[#FF8000] block text-sm mb-1.5">
+                2. Persiapan yang Matang
+              </strong>
               <p class="text-white/85 leading-relaxed">
-                Cek ulang perlengkapan wajib: jaket hangat, jas hujan, logistik cukup, P3K, headlamp/senter, powerbank penuh, dan patuhi aturan basecamp.
+                Cek ulang perlengkapan wajib: jaket hangat, jas hujan, logistik
+                cukup, P3K, senter, powerbank penuh, dan patuhi aturan basecamp.
               </p>
             </div>
             <div class="p-4 rounded-2xl bg-[#FF8000]/20 border border-[#FF8000]/60">
-              <strong class="text-[#FF8000] block text-sm mb-1.5">3. Tes SMS di App Ter-install!</strong>
+              <strong class="text-[#FF8000] block text-sm mb-1.5">
+                3. Tes SMS di App SMS Loc!
+              </strong>
               <p class="text-white leading-relaxed">
-                Pastikan Anda sudah <strong>install aplikasi SOS TNB</strong> ke Layar Utama HP, lalu <strong>uji coba kirim SMS</strong> dari aplikasi yang telah di-install sebelum naik gunung.
+                Buka ikon <strong>SMS Loc</strong> yang sudah di-install di
+                Layar Utama HP, lalu lakukan{" "}
+                <strong>tes kirim SMS koordinat</strong> sebelum naik gunung.
               </p>
             </div>
           </div>
 
-          <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               id="btn-open-emergency-mode"
               type="button"
@@ -808,73 +995,68 @@ const JAVA_MOUNTAINS = [
       </div>
 
       <!-- ============================================================ -->
-      <!-- MODE DARURAT OFFLINE (GPS & SMS — Terpisah dari Thank You)   -->
-      <!-- Otomatis terbuka saat ikon PWA di Home Screen diluncurkan    -->
+      <!-- MODE PWA TER-INSTALL (HANYA AMBIL GPS & KIRIM SMS — BERSIH)  -->
       <!-- ============================================================ -->
-      <div id="panel-emergency" class="tab-panel hidden space-y-5">
-        <div class="flex items-center justify-between gap-2 bg-[#04342b] text-white px-4 py-3 rounded-2xl">
-          <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
-            <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
-            <span>Mode Darurat Offline • GPS &amp; SMS</span>
+      <div id="panel-emergency" class="tab-panel hidden space-y-4">
+        <div class="flex items-center justify-between gap-2 bg-black text-white px-4 py-3.5 rounded-2xl shadow-md">
+          <div class="flex items-center gap-2.5">
+            <img
+              src={`${base}/icons/sos-icon-192.png`}
+              alt="SMS Loc"
+              class="w-7 h-7 rounded-lg"
+            />
+            <span class="text-xs font-extrabold uppercase tracking-wider text-[#FF8000]">
+              SMS Loc • GPS &amp; SMS Offline
+            </span>
           </div>
-          <button
-            id="btn-back-to-form"
-            type="button"
-            class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer transition-colors"
-          >
-            ← Pra-Pendakian
-          </button>
-        </div>
-
-        <!-- Profile Warning Banner (if incomplete) -->
-        <div
-          id="profile-warning"
-          class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div class="flex items-start gap-2.5 text-xs sm:text-sm">
-            <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            <div>
-              <strong>Data Pra-Pendakian Belum Tersimpan Offline.</strong> Lengkapi Langkah 1, kirim ke database kami, lalu klik Simpan di HP (Offline).
-            </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-back-to-thanks"
+              type="button"
+              class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer transition-colors"
+            >
+              ← Kembali
+            </button>
+            <a
+              id="link-open-web-external"
+              href="https://trinawabhuwana.github.io/web/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hidden px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold transition-colors"
+            >
+              Web Trinawa ↗
+            </a>
           </div>
-          <button
-            id="btn-jump-profile"
-            type="button"
-            class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition-colors"
-          >
-            ← Kembali ke Langkah 1
-          </button>
         </div>
 
         <!-- Active Profile Summary Strip -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div class="space-y-0.5 text-xs sm:text-sm">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Profil Pendaki &amp; 2 Kontak Darurat</div>
-            <div class="font-extrabold text-slate-800" id="summary-hiker">Belum diisi — lengkapi Langkah 1</div>
-            <div class="text-xs text-slate-500" id="summary-target">Kontak 1 &amp; 2: Belum diatur</div>
+        <div class="bg-white rounded-2xl border border-black/10 p-4 shadow-md space-y-0.5 text-xs sm:text-sm">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            ID Registrasi &amp; 2 Kontak Darurat
           </div>
-          <button
-            type="button"
-            id="btn-edit-profile-mini"
-            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
-          >
-            Ubah Data
-          </button>
+          <div class="font-extrabold text-slate-900" id="summary-hiker">
+            Belum ada data offline
+          </div>
+          <div class="text-xs text-slate-600" id="summary-target">
+            Kontak 1 &amp; 2: Belum diatur
+          </div>
         </div>
 
         <!-- GPS ACQUISITION CARD -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="bg-white rounded-3xl border border-black/10 p-5 sm:p-6 shadow-xl space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#FF8000]">Uji Coba &amp; Mode Darurat Offline</span>
               <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-red-500" id="gps-live-dot"></span>
-                <span>Ambil Koordinat GPS Satelit</span>
+                <span
+                  class="w-2.5 h-2.5 rounded-full bg-red-500"
+                  id="gps-live-dot"
+                ></span>
+                <span>1. Ambil Koordinat GPS Satelit</span>
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                GPS satelit bekerja <strong>tanpa internet &amp; tanpa sinyal seluler</strong>. Cari ruang agak terbuka agar akurasi &lt; 20m.
+                Bekerja{" "}
+                <strong>tanpa internet &amp; tanpa sinyal seluler</strong>. Cari
+                ruang agak terbuka agar akurasi &lt; 20m.
               </p>
             </div>
             <span
@@ -885,14 +1067,19 @@ const JAVA_MOUNTAINS = [
             </span>
           </div>
 
-          <!-- GPS Action Buttons -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               id="btn-start-gps"
               type="button"
-              class="py-3.5 px-5 rounded-2xl bg-[#065143] hover:bg-[#04342b] text-white font-extrabold text-sm shadow-md shadow-[#065143]/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              class="py-3.5 px-5 rounded-2xl bg-black hover:bg-slate-900 text-[#FF8000] font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
                 <circle cx="12" cy="12" r="3" />
                 <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
               </svg>
@@ -905,21 +1092,33 @@ const JAVA_MOUNTAINS = [
               disabled
               class="py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
                 <rect x="6" y="6" width="12" height="12" rx="2" />
               </svg>
               <span>Kunci &amp; Matikan GPS (Irit Baterai)</span>
             </button>
           </div>
 
-          <!-- GPS Error Box -->
-          <div id="gps-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+          <div
+            id="gps-error"
+            class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"
+          ></div>
 
-          <!-- Coordinate Readout Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
             <div class="sm:col-span-2">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Koordinat Desimal (Lat, Lng)</div>
-              <div id="coord-decimal" class="text-lg sm:text-xl font-mono font-extrabold text-slate-900 mt-0.5 select-all">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Koordinat Desimal (Lat, Lng)
+              </div>
+              <div
+                id="coord-decimal"
+                class="text-lg sm:text-xl font-mono font-extrabold text-slate-900 mt-0.5 select-all"
+              >
                 — , —
               </div>
               <div id="coord-dms" class="text-xs font-mono text-slate-500 mt-1">
@@ -928,29 +1127,37 @@ const JAVA_MOUNTAINS = [
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-1 gap-2 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2.5 sm:pt-0 sm:pl-4">
               <div>
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Elevasi / MDPL</div>
-                <div id="coord-altitude" class="text-sm font-mono font-bold text-slate-800 mt-0.5">—</div>
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Elevasi / MDPL
+                </div>
+                <div
+                  id="coord-altitude"
+                  class="text-sm font-mono font-bold text-slate-800 mt-0.5"
+                >
+                  —
+                </div>
               </div>
               <div>
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Waktu Kunci</div>
-                <div id="coord-time" class="text-xs font-mono font-semibold text-slate-600 mt-0.5">—</div>
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Waktu Kunci
+                </div>
+                <div
+                  id="coord-time"
+                  class="text-xs font-mono font-semibold text-slate-600 mt-0.5"
+                >
+                  —
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- STATUS & SMS GENERATOR CARD -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
-              Pilih Kondisi &amp; Kirim SMS ke 2 Kontak Darurat
-            </h2>
-            <p class="text-xs text-slate-500 mt-0.5">
-              Klik tombol kirim SMS ke Kontak 1 dan/atau Kontak 2, atau tekan <strong>Salin Teks SMS</strong> untuk di-paste manual.
-            </p>
-          </div>
+        <!-- STATUS & SMS CARD -->
+        <div class="bg-white rounded-3xl border border-black/10 p-5 sm:p-6 shadow-xl space-y-4">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+            2. Pilih Kondisi &amp; Kirim SMS
+          </h2>
 
-          <!-- Quick Status Chips -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="status-chips">
             <button
               type="button"
@@ -971,7 +1178,7 @@ const JAVA_MOUNTAINS = [
               data-status="LOGISTIK HABIS"
               class="status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-amber-400"
             >
-              LOGISTIK / AIR HABIS
+              LOGISTIK HABIS
             </button>
             <button
               type="button"
@@ -982,54 +1189,90 @@ const JAVA_MOUNTAINS = [
             </button>
           </div>
 
-          <!-- SMS Preview Box -->
           <div>
             <div class="flex items-center justify-between mb-1">
               <label for="sms-preview" class="text-xs font-bold text-slate-600">
-                Isi Pesan SMS (Siap Kirim / Copy-Paste)
+                Isi Pesan SMS
               </label>
-              <span id="sms-char-count" class="text-[11px] font-mono text-slate-400">0 karakter</span>
+              <span
+                id="sms-char-count"
+                class="text-[11px] font-mono text-slate-400"
+              >
+                0 karakter
+              </span>
             </div>
             <textarea
               id="sms-preview"
-              rows="4"
-              class="w-full p-3.5 rounded-2xl border border-slate-300 bg-slate-900 text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none focus:border-[#FF8000]"
+              rows="3"
+              class="w-full p-3.5 rounded-2xl border border-slate-300 bg-slate-950 text-[#FF8000] font-mono text-xs leading-relaxed focus:outline-none focus:border-[#FF8000]"
             ></textarea>
           </div>
 
-          <!-- Primary Action Buttons: SMS Kontak 1 & SMS Kontak 2 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <a
               id="btn-send-sms-1"
               href="#"
-              class="py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-lg shadow-red-600/20 transition-all flex items-center justify-center gap-2 text-center"
+              class="py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 text-center"
             >
-              <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              <svg
+                class="w-5 h-5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                />
               </svg>
-              <span id="label-sms-1" class="truncate">Kirim SMS Kontak 1</span>
+              <span id="label-sms-1" class="truncate">
+                Kirim SMS Kontak 1
+              </span>
             </a>
 
             <a
               id="btn-send-sms-2"
               href="#"
-              class="py-3.5 px-4 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-sm shadow-lg shadow-red-700/20 transition-all flex items-center justify-center gap-2 text-center"
+              class="py-3.5 px-4 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 text-center"
             >
-              <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              <svg
+                class="w-5 h-5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                />
               </svg>
-              <span id="label-sms-2" class="truncate">Kirim SMS Kontak 2</span>
+              <span id="label-sms-2" class="truncate">
+                Kirim SMS Kontak 2
+              </span>
             </a>
           </div>
 
-          <!-- Copy SMS Text Button -->
           <button
             id="btn-copy-sms"
             type="button"
-            class="w-full py-3.5 px-5 rounded-2xl bg-[#FF8000] hover:bg-amber-600 text-white font-extrabold text-sm shadow-md shadow-[#FF8000]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            class="w-full py-3.5 px-5 rounded-2xl bg-black hover:bg-slate-900 text-[#FF8000] font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3" />
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3"
+              />
             </svg>
             <span id="btn-copy-text">Salin Teks SMS (Siap Paste Manual)</span>
           </button>
@@ -1038,70 +1281,103 @@ const JAVA_MOUNTAINS = [
     </section>
   </main>
 
-  <script is:inline define:vars={{ base, SCRIPT_URL }}>
+  <!-- Google Identity Services (SSO) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script is:inline define:vars={{ base, SCRIPT_URL, GOOGLE_CLIENT_ID }}>
     (() => {
       const STORAGE_PROFILE = "tnb_sos_profile_v3";
       const STORAGE_LAST_GPS = "tnb_sos_last_gps_v1";
-      const STORAGE_LOGS = "tnb_sos_logs_v1";
 
-      // Validation regexes
       const STRING_ONLY_REGEX = /^[A-Za-zÀ-ÿ\s'.,-]{2,80}$/;
       const ID_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
       const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
       // State
-      let activeTab = "profile";
+      let currentStep = "step1";
       let watchId = null;
       let currentStatus = "NYASAR";
       let currentCoords = null;
       let deferredInstallPrompt = null;
-      let gpsGatePassed = false;
-
-      // OTP, WA (server-confirmed), Sheet & PWA gate state
       let verifiedEmail = "";
       let verifyToken = "";
-      let wa1Token = "";
-      let wa2Token = "";
-      let wa1VerifiedPhone = "";
-      let wa2VerifiedPhone = "";
-      let wa1PollTimer = null;
-      let wa2PollTimer = null;
-      let sheetSubmitted = false;
-      let savedOfflineNow = false;
       let currentRegId = "";
       let compressedPhotoBase64 = "";
-      let pwaInstalled =
-        window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-      let otpCooldownTimer = null;
+      let googleSsoInitialized = false;
+
+      const isPwaApp =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true ||
+        new URLSearchParams(window.location.search).get("mode") === "pwa";
 
       // Elements
       const dotNetwork = document.getElementById("dot-network");
       const textNetwork = document.getElementById("text-network");
       const dotPwa = document.getElementById("dot-pwa");
       const textPwa = document.getElementById("text-pwa");
-      const btnInstallPwa = document.getElementById("btn-install-pwa");
-      const btnIosGuide = document.getElementById("btn-ios-guide");
-      const btnCloseGuide = document.getElementById("btn-close-guide");
-      const iosGuideBox = document.getElementById("ios-guide-box");
-      const installBanner = document.getElementById("install-banner");
+      const stepperProgressBar = document.getElementById(
+        "stepper-progress-bar",
+      );
 
-      const stepperProgressBar = document.getElementById("stepper-progress-bar");
-      const profileWarning = document.getElementById("profile-warning");
+      const btnCheckGpsGate = document.getElementById("btn-check-gps-gate");
+      const gpsGateDesc = document.getElementById("gps-gate-desc");
+      const gpsGateError = document.getElementById("gps-gate-error");
+      const step2GpsPill = document.getElementById("step2-gps-pill");
+
+      const googleSigninBtn = document.getElementById("google-signin-btn");
+      const ssoFeedback = document.getElementById("sso-feedback");
+      const btnSwitchGoogle = document.getElementById("btn-switch-google");
+
+      const profileForm = document.getElementById("profile-form");
+      const emailInput = document.getElementById("f-email");
+      const namaInput = document.getElementById("f-nama");
+      const phoneHikerInput = document.getElementById("f-phone-hiker");
+      const kotaInput = document.getElementById("f-kota");
+      const phone1Input = document.getElementById("f-target-phone-1");
+      const name1Input = document.getElementById("f-target-name-1");
+      const phone2Input = document.getElementById("f-target-phone-2");
+      const name2Input = document.getElementById("f-target-name-2");
+      const btnPickContact1 = document.getElementById("btn-pick-contact-1");
+      const btnPickContact2 = document.getElementById("btn-pick-contact-2");
+      const contactPickerHint = document.getElementById("contact-picker-hint");
+      const gunungSelect = document.getElementById("f-gunung");
+      const wrapGunungLainnya = document.getElementById("wrap-gunung-lainnya");
+      const gunungLainnyaInput = document.getElementById("f-gunung-lainnya");
+      const photoInput = document.getElementById("f-photo");
+      const photoPreviewImg = document.getElementById("photo-preview-img");
+      const photoPlaceholderIcon = document.getElementById(
+        "photo-placeholder-icon",
+      );
+      const photoSizeBadge = document.getElementById("photo-size-badge");
+      const consentCheckbox = document.getElementById("f-consent");
+      const btnSaveAll = document.getElementById("btn-save-all");
+      const profileFeedback = document.getElementById("profile-feedback");
+
+      const btnInstallPwa = document.getElementById("btn-install-pwa");
+      const btnDoneInstall = document.getElementById("btn-done-install");
+
+      const thankyouRegId = document.getElementById("thankyou-reg-id");
+      const btnCopyRegId = document.getElementById("btn-copy-reg-id");
+      const btnOpenEmergencyMode = document.getElementById(
+        "btn-open-emergency-mode",
+      );
+      const btnBackToThanks = document.getElementById("btn-back-to-thanks");
+      const linkOpenWebExternal = document.getElementById(
+        "link-open-web-external",
+      );
+
       const summaryHiker = document.getElementById("summary-hiker");
       const summaryTarget = document.getElementById("summary-target");
-
       const btnStartGps = document.getElementById("btn-start-gps");
       const btnStartGpsText = document.getElementById("btn-start-gps-text");
       const btnStopGps = document.getElementById("btn-stop-gps");
       const gpsLiveDot = document.getElementById("gps-live-dot");
       const gpsAccuracyBadge = document.getElementById("gps-accuracy-badge");
       const gpsError = document.getElementById("gps-error");
-
       const coordDecimal = document.getElementById("coord-decimal");
       const coordDms = document.getElementById("coord-dms");
       const coordAltitude = document.getElementById("coord-altitude");
       const coordTime = document.getElementById("coord-time");
-
       const smsPreview = document.getElementById("sms-preview");
       const smsCharCount = document.getElementById("sms-char-count");
       const btnSendSms1 = document.getElementById("btn-send-sms-1");
@@ -1111,59 +1387,7 @@ const JAVA_MOUNTAINS = [
       const btnCopySms = document.getElementById("btn-copy-sms");
       const btnCopyText = document.getElementById("btn-copy-text");
 
-      const profileForm = document.getElementById("profile-form");
-      const profileFieldset = document.getElementById("profile-fieldset");
-      const gpsFullscreenGate = document.getElementById("gps-fullscreen-gate");
-      const mainAppContainer = document.getElementById("main-app-container");
-      const gpsVerifiedPill = document.getElementById("gps-verified-pill");
-      const gpsGateIcon = document.getElementById("gps-gate-icon");
-      const gpsGateBadge = document.getElementById("gps-gate-badge");
-      const gpsGateDesc = document.getElementById("gps-gate-desc");
-      const gpsGateError = document.getElementById("gps-gate-error");
-      const btnCheckGpsGate = document.getElementById("btn-check-gps-gate");
-      const namaInput = document.getElementById("f-nama");
-      const gunungSelect = document.getElementById("f-gunung");
-      const wrapGunungLainnya = document.getElementById("wrap-gunung-lainnya");
-      const gunungLainnyaInput = document.getElementById("f-gunung-lainnya");
-
-      const emailInput = document.getElementById("f-email");
-      const btnSendOtp = document.getElementById("btn-send-otp");
-      const otpVerifyRow = document.getElementById("otp-verify-row");
-      const otpInput = document.getElementById("f-otp");
-      const btnVerifyOtp = document.getElementById("btn-verify-otp");
-      const otpFeedback = document.getElementById("otp-feedback");
-      const badgeEmailVerified = document.getElementById("badge-email-verified");
-
-      const btnSaveAndSync = document.getElementById("btn-save-and-sync");
-      const btnSaveLocal = document.getElementById("btn-save-local");
-      const lockOfflineHint = document.getElementById("lock-offline-hint");
-      const profileFeedback = document.getElementById("profile-feedback");
-
-      const btnTestWa1 = document.getElementById("btn-test-wa-1");
-      const btnTestWa2 = document.getElementById("btn-test-wa-2");
-      const wrapStatusWa1 = document.getElementById("wrap-status-wa-1");
-      const wrapStatusWa2 = document.getElementById("wrap-status-wa-2");
-      const btnCheckWa1 = document.getElementById("btn-check-wa-1");
-      const btnCheckWa2 = document.getElementById("btn-check-wa-2");
-      const statusWa1 = document.getElementById("status-wa-1");
-      const statusWa2 = document.getElementById("status-wa-2");
-      const badgeWaVerified = document.getElementById("badge-wa-verified");
-      const phone1Input = document.getElementById("f-target-phone-1");
-      const phone2Input = document.getElementById("f-target-phone-2");
-
-      const stepBtnSos = document.getElementById("step-btn-sos");
-      const btnNextToSos = document.getElementById("btn-next-to-sos");
-      const photoInput = document.getElementById("f-photo");
-      const photoPreviewImg = document.getElementById("photo-preview-img");
-      const photoPlaceholderIcon = document.getElementById("photo-placeholder-icon");
-      const photoSizeBadge = document.getElementById("photo-size-badge");
-      const consentCheckbox = document.getElementById("f-consent");
-      const btnOpenEmergencyMode = document.getElementById("btn-open-emergency-mode");
-      const btnBackToForm = document.getElementById("btn-back-to-form");
-      const thankyouRegId = document.getElementById("thankyou-reg-id");
-      const btnCopyRegId = document.getElementById("btn-copy-reg-id");
-
-      // Helpers
+      // Storage helpers
       function loadJSON(key, fallback) {
         try {
           const raw = localStorage.getItem(key);
@@ -1193,8 +1417,6 @@ const JAVA_MOUNTAINS = [
           gunung: "",
           gunungLainnya: "",
           jalur: "",
-          jumlahTim: "1",
-          golDarah: "-",
           tglNaik: "",
           tglTurun: "",
           syncedToSheet: false,
@@ -1202,22 +1424,9 @@ const JAVA_MOUNTAINS = [
       }
 
       function getEffectiveGunung(p) {
-        if (p.gunung === "Lainnya") {
-          return (p.gunungLainnya || "").trim();
-        }
-        return (p.gunung || "").trim();
-      }
-
-      function isProfileSavedOffline(p) {
-        return Boolean(
-          p.syncedToSheet &&
-            p.nama &&
-            p.email &&
-            p.asalKota &&
-            p.targetPhone1 &&
-            p.targetPhone2 &&
-            getEffectiveGunung(p),
-        );
+        return p.gunung === "Lainnya"
+          ? (p.gunungLainnya || "").trim()
+          : (p.gunung || "").trim();
       }
 
       function cleanPhoneInput(raw) {
@@ -1259,20 +1468,22 @@ const JAVA_MOUNTAINS = [
           "text-emerald-800",
           "border-emerald-200",
           "bg-amber-50",
-          "text-amber-800",
+          "text-amber-900",
           "border-amber-200",
           "bg-red-50",
           "text-red-700",
           "border-red-200",
         );
         el.classList.add("border");
-        if (type === "success") {
-          el.classList.add("bg-emerald-50", "text-emerald-800", "border-emerald-200");
-        } else if (type === "warn") {
-          el.classList.add("bg-amber-50", "text-amber-800", "border-amber-200");
-        } else {
-          el.classList.add("bg-red-50", "text-red-700", "border-red-200");
-        }
+        if (type === "success")
+          el.classList.add(
+            "bg-emerald-50",
+            "text-emerald-800",
+            "border-emerald-200",
+          );
+        else if (type === "warn")
+          el.classList.add("bg-amber-50", "text-amber-900", "border-amber-200");
+        else el.classList.add("bg-red-50", "text-red-700", "border-red-200");
         el.textContent = msg;
       }
 
@@ -1280,13 +1491,8 @@ const JAVA_MOUNTAINS = [
         const input = document.getElementById(inputId);
         const err = document.getElementById(errId);
         if (err) {
-          if (msg) {
-            err.textContent = msg;
-            err.classList.remove("hidden");
-          } else {
-            err.textContent = "";
-            err.classList.add("hidden");
-          }
+          err.textContent = msg || "";
+          err.classList.toggle("hidden", !msg);
         }
         if (input) {
           input.classList.toggle("border-red-500", Boolean(msg));
@@ -1294,31 +1500,146 @@ const JAVA_MOUNTAINS = [
         }
       }
 
-      function updateSendOtpButtonState() {
-        const hasName = namaInput.value.trim().length > 0;
-        if (!otpCooldownTimer) {
-          btnSendOtp.disabled = !gpsGatePassed || !hasName;
+      // 5-Step Navigation & Stepper Visuals
+      const STEP_ORDER = ["step1", "step2", "step3", "step4", "step5"];
+
+      function goToStep(stepKey) {
+        currentStep = stepKey;
+        document
+          .querySelectorAll(".tab-panel")
+          .forEach((p) => p.classList.add("hidden"));
+        const target = document.getElementById(`panel-${stepKey}`);
+        if (target) target.classList.remove("hidden");
+
+        const idx = STEP_ORDER.indexOf(stepKey);
+        if (idx >= 0) {
+          const pct = idx * 20; // 0%, 20%, 40%, 60%, 80%
+          stepperProgressBar.style.width = `${pct}%`;
+
+          STEP_ORDER.forEach((key, i) => {
+            const circle = document.getElementById(`step-circle-${key}`);
+            const label = document.getElementById(`step-label-${key}`);
+            if (!circle || !label) return;
+
+            if (i < idx) {
+              circle.className =
+                "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-extrabold text-xs sm:text-sm border-2 transition-all bg-black border-black text-[#FF8000]";
+              circle.textContent = "✓";
+              label.className =
+                "mt-1.5 text-[10px] sm:text-xs font-extrabold text-slate-800 leading-tight";
+            } else if (i === idx) {
+              circle.className =
+                "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-extrabold text-xs sm:text-sm border-2 transition-all bg-[#FF8000] border-[#FF8000] text-black shadow-md scale-105";
+              circle.textContent = String(i + 1);
+              label.className =
+                "mt-1.5 text-[10px] sm:text-xs font-extrabold text-black leading-tight";
+            } else {
+              circle.className =
+                "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-extrabold text-xs sm:text-sm border-2 transition-all bg-white border-slate-300 text-slate-400";
+              circle.textContent = String(i + 1);
+              label.className =
+                "mt-1.5 text-[10px] sm:text-xs font-bold text-slate-400 leading-tight";
+            }
+          });
+        }
+
+        if (stepKey === "step2") {
+          initGoogleSso();
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      // Network & Service Worker
+      function updateNetworkBadge() {
+        const online = navigator.onLine;
+        dotNetwork.className = online
+          ? "w-2 h-2 rounded-full bg-emerald-400"
+          : "w-2 h-2 rounded-full bg-red-400";
+        textNetwork.textContent = online ? "Online" : "Offline";
+      }
+      window.addEventListener("online", updateNetworkBadge);
+      window.addEventListener("offline", updateNetworkBadge);
+      updateNetworkBadge();
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker
+          .register(`${base}/sos-sw.js`, { scope: `${base}/` })
+          .then(() => {
+            dotPwa.className = "w-2 h-2 rounded-full bg-emerald-400";
+            textPwa.textContent = "Siap Offline";
+          })
+          .catch(() => {
+            dotPwa.className = "w-2 h-2 rounded-full bg-red-400";
+            textPwa.textContent = "Offline Gagal";
+          });
+      }
+
+      // PWA Install Prompt (Step 4)
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        btnInstallPwa.classList.remove("hidden");
+      });
+
+      btnInstallPwa?.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice.outcome === "accepted") {
+          btnInstallPwa.textContent = "Ter-install ✓";
+          btnInstallPwa.disabled = true;
+          setTimeout(() => goToStep("step5"), 600);
+        }
+      });
+
+      btnDoneInstall?.addEventListener("click", () => goToStep("step5"));
+
+      // Apps Script API Helper
+      async function postToBackend(payload) {
+        if (!navigator.onLine) {
+          return {
+            ok: false,
+            message:
+              "Perangkat sedang offline. Sambungkan internet untuk melanjutkan.",
+          };
+        }
+        try {
+          const res = await fetch(SCRIPT_URL, {
+            method: "POST",
+            credentials: "omit",
+            redirect: "follow",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
+          const text = await res.text();
+          let json = null;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            return { ok: false, message: "Balasan server tidak valid." };
+          }
+          if (json && json.status === "success") {
+            return { ok: true, data: json };
+          }
+          return {
+            ok: false,
+            message: (json && json.message) || "Terjadi kesalahan di server.",
+          };
+        } catch (err) {
+          return { ok: false, message: String(err) };
         }
       }
 
-      namaInput.addEventListener("input", updateSendOtpButtonState);
-
-      function unlockAppAfterGps(accMeters) {
-        gpsGatePassed = true;
-        gpsFullscreenGate.classList.add("hidden");
-        mainAppContainer.classList.remove("hidden");
-        if (gpsVerifiedPill && accMeters !== undefined) {
-          gpsVerifiedPill.textContent = `✓ GPS Aktif (±${Math.round(accMeters)} m)`;
-        }
-        updateSendOtpButtonState();
-        updateOfflineButtonState();
-      }
-
-      // Full-screen GPS Gate Check: wajib tes GPS berhasil sebelum form terbuka
+      // ============================================================
+      // STEP 1: IZINKAN GPS
+      // ============================================================
       btnCheckGpsGate.addEventListener("click", () => {
         gpsGateError.classList.add("hidden");
         if (!("geolocation" in navigator)) {
-          gpsGateError.textContent = "Perangkat/browser ini tidak mendukung GPS Geolocation.";
+          gpsGateError.textContent =
+            "Browser/HP ini tidak mendukung GPS Geolocation.";
           gpsGateError.classList.remove("hidden");
           return;
         }
@@ -1337,36 +1658,159 @@ const JAVA_MOUNTAINS = [
             };
             saveJSON(STORAGE_LAST_GPS, currentCoords);
             renderCoords(currentCoords);
-
-            gpsGateBadge.textContent = `✓ GPS Berfungsi (±${Math.round(pos.coords.accuracy)} m)`;
-            gpsGateBadge.className =
-              "inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-emerald-500 text-white";
-            gpsGateDesc.textContent = "GPS terdeteksi normal! Membuka formulir pra-pendakian...";
+            step2GpsPill.textContent = `✓ GPS Aktif (±${Math.round(pos.coords.accuracy)} m)`;
+            gpsGateDesc.textContent =
+              "GPS terdeteksi normal! Melanjutkan ke login Google...";
             btnCheckGpsGate.textContent = "GPS Siap ✓";
-
-            setTimeout(() => {
-              unlockAppAfterGps(pos.coords.accuracy);
-            }, 500);
+            setTimeout(() => goToStep("step2"), 400);
           },
           (err) => {
             btnCheckGpsGate.disabled = false;
             btnCheckGpsGate.textContent = "Izinkan & Tes GPS Sekarang";
             let msg = "Gagal mengakses GPS.";
-            if (err.code === 1) msg = "Izin lokasi ditolak. Aktifkan izin Lokasi (GPS) di browser/HP lalu coba lagi.";
-            else if (err.code === 2) msg = "Sinyal GPS belum terdeteksi. Pastikan Location/GPS HP menyala.";
-            else if (err.code === 3) msg = "Waktu cek GPS habis. Coba di dekat jendela atau ruang terbuka.";
+            if (err.code === 1)
+              msg =
+                "Izin lokasi ditolak. Aktifkan izin Lokasi (GPS) di browser/HP lalu coba lagi.";
+            else if (err.code === 2)
+              msg =
+                "Sinyal GPS belum terdeteksi. Pastikan Location/GPS HP menyala.";
+            else if (err.code === 3)
+              msg =
+                "Waktu tunggu GPS habis. Coba di dekat jendela atau ruang terbuka.";
             gpsGateError.textContent = msg;
             gpsGateError.classList.remove("hidden");
           },
-          {
-            enableHighAccuracy: true,
-            timeout: 20000,
-            maximumAge: 0,
-          },
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
         );
       });
 
-      // Kompresi Foto Close-Up di Browser (maks 600x600 px, JPEG 0.68 ~40-70 KB)
+      // ============================================================
+      // STEP 2: GOOGLE SSO
+      // ============================================================
+      async function handleGoogleCredentialResponse(response) {
+        if (!response || !response.credential) {
+          showBox(ssoFeedback, "Login Google dibatalkan atau gagal.", "error");
+          return;
+        }
+        showBox(ssoFeedback, "Memverifikasi akun Google Anda...", "warn");
+        const res = await postToBackend({
+          action: "verify_google_sso",
+          idToken: response.credential,
+        });
+
+        if (res.ok && res.data && res.data.verifyToken && res.data.email) {
+          verifiedEmail = res.data.email;
+          verifyToken = res.data.verifyToken;
+          emailInput.value = res.data.email;
+          if (!namaInput.value.trim() && res.data.name) {
+            // Hanya auto-fill jika huruf/string valid
+            const cleanGoogleName = res.data.name
+              .replace(/[^A-Za-zÀ-ÿ\s'.,-]/g, "")
+              .trim();
+            if (cleanGoogleName) namaInput.value = cleanGoogleName;
+          }
+          showBox(
+            ssoFeedback,
+            `Berhasil masuk sebagai ${res.data.email}! Membuka formulir...`,
+            "success",
+          );
+          setTimeout(() => goToStep("step3"), 400);
+        } else {
+          showBox(
+            ssoFeedback,
+            `Verifikasi Google gagal: ${res.message}`,
+            "error",
+          );
+        }
+      }
+
+      function initGoogleSso() {
+        if (googleSsoInitialized) return;
+        if (
+          window.google &&
+          window.google.accounts &&
+          window.google.accounts.id
+        ) {
+          googleSsoInitialized = true;
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredentialResponse,
+          });
+          googleSigninBtn.innerHTML = "";
+          window.google.accounts.id.renderButton(googleSigninBtn, {
+            theme: "filled_black",
+            size: "large",
+            shape: "pill",
+            text: "continue_with",
+            locale: "id",
+          });
+        } else {
+          setTimeout(initGoogleSso, 350);
+        }
+      }
+
+      btnSwitchGoogle?.addEventListener("click", () => {
+        verifiedEmail = "";
+        verifyToken = "";
+        emailInput.value = "";
+        ssoFeedback.classList.add("hidden");
+        goToStep("step2");
+      });
+
+      // ============================================================
+      // STEP 3: CONTACT PICKER API, PHOTO COMPRESSION, & SIMPAN CTA
+      // ============================================================
+      const supportsContactPicker =
+        "contacts" in navigator && "ContactsManager" in window;
+      if (supportsContactPicker) {
+        btnPickContact1.classList.remove("hidden");
+        btnPickContact2.classList.remove("hidden");
+        contactPickerHint.classList.remove("hidden");
+      }
+
+      async function pickContactForSlot(slot) {
+        if (!supportsContactPicker) return;
+        try {
+          const contacts = await navigator.contacts.select(["name", "tel"], {
+            multiple: false,
+          });
+          if (!contacts || !contacts.length) return;
+          const c = contacts[0];
+          const tel = c.tel && c.tel.length ? cleanPhoneInput(c.tel[0]) : "";
+          const name =
+            c.name && c.name.length
+              ? String(c.name[0])
+                  .replace(/[^A-Za-zÀ-ÿ\s'.,-]/g, "")
+                  .trim()
+              : "";
+
+          if (slot === 1) {
+            if (tel) phone1Input.value = tel;
+            if (name) name1Input.value = name;
+            setFieldError("f-target-phone-1", "err-phone-1", "");
+            setFieldError("f-target-name-1", "err-name-1", "");
+          } else {
+            if (tel) phone2Input.value = tel;
+            if (name) name2Input.value = name;
+            setFieldError("f-target-phone-2", "err-phone-2", "");
+            setFieldError("f-target-name-2", "err-name-2", "");
+          }
+        } catch {
+          // User membatalkan picker
+        }
+      }
+
+      btnPickContact1?.addEventListener("click", () => pickContactForSlot(1));
+      btnPickContact2?.addEventListener("click", () => pickContactForSlot(2));
+
+      gunungSelect.addEventListener("change", () => {
+        wrapGunungLainnya.classList.toggle(
+          "hidden",
+          gunungSelect.value !== "Lainnya",
+        );
+      });
+
+      // Kompresi Foto Close-Up (maks 600px, JPEG 0.68 ~40-70 KB)
       function compressImageFile(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1411,7 +1855,11 @@ const JAVA_MOUNTAINS = [
           return;
         }
         if (!file.type.startsWith("image/")) {
-          setFieldError("f-photo", "err-photo", "File harus berupa gambar/foto (JPG/PNG).");
+          setFieldError(
+            "f-photo",
+            "err-photo",
+            "File harus berupa gambar/foto (JPG/PNG).",
+          );
           compressedPhotoBase64 = "";
           return;
         }
@@ -1426,371 +1874,152 @@ const JAVA_MOUNTAINS = [
           photoSizeBadge.textContent = `✓ Siap Upload (${sizeKB} KB)`;
           setFieldError("f-photo", "err-photo", "");
         } catch {
-          setFieldError("f-photo", "err-photo", "Gagal memproses foto. Coba ambil foto lain.");
+          setFieldError(
+            "f-photo",
+            "err-photo",
+            "Gagal memproses foto. Coba ambil foto lain.",
+          );
           compressedPhotoBase64 = "";
         }
       });
 
-      function isStep2Unlocked() {
-        return Boolean(sheetSubmitted && savedOfflineNow);
+      function readFormData() {
+        return {
+          nama: namaInput.value.trim(),
+          noHpPendaftar: cleanPhoneInput(phoneHikerInput.value),
+          email: emailInput.value.trim().toLowerCase(),
+          asalKota: kotaInput.value.trim(),
+          targetPhone1: cleanPhoneInput(phone1Input.value),
+          targetName1: name1Input.value.trim(),
+          targetPhone2: cleanPhoneInput(phone2Input.value),
+          targetName2: name2Input.value.trim(),
+          gunung: gunungSelect.value,
+          gunungLainnya: gunungLainnyaInput.value.trim(),
+          jalur: document.getElementById("f-jalur").value.trim(),
+          tglNaik: document.getElementById("f-tgl-naik").value,
+          tglTurun: document.getElementById("f-tgl-turun").value,
+          updatedAt: new Date().toISOString(),
+        };
       }
 
-      function updateStep2GateUI() {
-        const p1Norm = normalizeIdPhone(phone1Input.value);
-        const p2Norm = normalizeIdPhone(phone2Input.value);
-        const waOk = Boolean(
-          wa1VerifiedPhone &&
-            wa2VerifiedPhone &&
-            wa1VerifiedPhone === p1Norm &&
-            wa2VerifiedPhone === p2Norm,
-        );
-        badgeWaVerified.classList.toggle("hidden", !waOk);
-
-        const unlocked = isStep2Unlocked();
-        btnNextToSos.disabled = !unlocked;
-        stepBtnSos.disabled = !unlocked;
-      }
-
-      // WA Anti-Fraud Confirmation (Opsi A: 1-click confirmation link verified by Apps Script)
-      function stopWaPoll(slot) {
-        if (slot === 1 && wa1PollTimer) {
-          clearInterval(wa1PollTimer);
-          wa1PollTimer = null;
-        }
-        if (slot === 2 && wa2PollTimer) {
-          clearInterval(wa2PollTimer);
-          wa2PollTimer = null;
-        }
-      }
-
-      async function checkWaConfirmationStatus(slot, isManual = false) {
-        const token = slot === 1 ? wa1Token : wa2Token;
-        const statusEl = slot === 1 ? statusWa1 : statusWa2;
-        const btnCheck = slot === 1 ? btnCheckWa1 : btnCheckWa2;
-        const inputEl = slot === 1 ? phone1Input : phone2Input;
-
-        if (!token) return;
-        if (isManual) {
-          btnCheck.disabled = true;
-          btnCheck.textContent = "Mengecek...";
-        }
-
-        const res = await postToGoogleSheet({ action: "check_wa_confirm", token });
-
-        if (isManual) {
-          btnCheck.disabled = false;
-          btnCheck.textContent = "Cek Status";
-        }
-
-        if (res.ok && res.data && res.data.confirmed) {
-          const norm = normalizeIdPhone(inputEl.value);
-          if (slot === 1) {
-            wa1VerifiedPhone = norm;
-          } else {
-            wa2VerifiedPhone = norm;
-          }
-          stopWaPoll(slot);
-          statusEl.textContent = `✓ WA ${slot} terkonfirmasi aktif oleh penerima!`;
-          statusEl.className = "text-[11px] text-emerald-700 font-extrabold";
-          btnCheck.classList.add("hidden");
-          updateStep2GateUI();
-        } else if (res.ok && res.data && res.data.expired) {
-          stopWaPoll(slot);
-          statusEl.textContent = `Link WA ${slot} kedaluwarsa. Klik Kirim Link WA ${slot} lagi.`;
-          statusEl.className = "text-[11px] text-red-600 font-semibold";
-        } else if (isManual) {
-          statusEl.textContent = `⏳ Belum diklik penerima. Minta Kontak ${slot} klik link di WA.`;
-          statusEl.className = "text-[11px] text-amber-700 font-semibold";
-        }
-      }
-
-      async function handleSendWaConfirmLink(slot) {
-        const inputEl = slot === 1 ? phone1Input : phone2Input;
-        const nameEl = document.getElementById(slot === 1 ? "f-target-name-1" : "f-target-name-2");
-        const errId = slot === 1 ? "err-phone-1" : "err-phone-2";
-        const wrapEl = slot === 1 ? wrapStatusWa1 : wrapStatusWa2;
-        const statusEl = slot === 1 ? statusWa1 : statusWa2;
-        const btnSend = slot === 1 ? btnTestWa1 : btnTestWa2;
-        const btnCheck = slot === 1 ? btnCheckWa1 : btnCheckWa2;
-
-        const cleaned = cleanPhoneInput(inputEl.value);
-        if (!cleaned || !ID_PHONE_REGEX.test(cleaned)) {
-          setFieldError(
-            inputEl.id,
-            errId,
-            "Masukkan nomor HP Indonesia valid (08 / 628 / +628, 10–14 digit) terlebih dahulu.",
-          );
-          return;
-        }
-
-        const norm = normalizeIdPhone(cleaned);
-        const otherNorm = normalizeIdPhone(slot === 1 ? phone2Input.value : phone1Input.value);
-        if (otherNorm && norm === otherNorm) {
-          setFieldError(inputEl.id, errId, "Nomor HP Darurat 1 dan 2 tidak boleh sama.");
-          return;
-        }
-        setFieldError(inputEl.id, errId, "");
-
-        if (!navigator.onLine) {
-          setFieldError(inputEl.id, errId, "Butuh koneksi internet untuk membuat link konfirmasi WA.");
-          return;
-        }
-
-        const hikerName = namaInput.value.trim() || "Pendaki";
-        const receiverName = nameEl.value.trim() || `Kontak Darurat ${slot}`;
-
-        btnSend.disabled = true;
-        btnSend.textContent = "Membuat Link...";
-
-        const res = await postToGoogleSheet({
-          action: "create_wa_confirm",
-          phone: norm,
-          receiverName,
-          hikerName,
-          slot: String(slot),
-        });
-
-        btnSend.disabled = false;
-        btnSend.textContent = `Kirim Link WA ${slot}`;
-
-        if (!res.ok || !res.data || !res.data.token) {
-          setFieldError(inputEl.id, errId, `Gagal buat link konfirmasi: ${res.message || "Coba lagi."}`);
-          return;
-        }
-
-        const token = res.data.token;
-        if (slot === 1) {
-          wa1Token = token;
-          wa1VerifiedPhone = "";
-        } else {
-          wa2Token = token;
-          wa2VerifiedPhone = "";
-        }
-        updateStep2GateUI();
-
-        const confirmUrl = `${SCRIPT_URL}?confirm_wa=${encodeURIComponent(token)}`;
-        const gName =
-          gunungSelect.value === "Lainnya"
-            ? gunungLainnyaInput.value.trim()
-            : gunungSelect.value || "pendakian";
-        const waText = encodeURIComponent(
-          `Halo ${receiverName}, saya ${hikerName} mendaftarkan nomor Anda sebagai Kontak Darurat ${slot} untuk pendakian ${gName}.\n\nMohon klik link berikut (1 klik) untuk mengonfirmasi nomor Anda aktif:\n${confirmUrl}`,
-        );
-
-        window.open(`https://wa.me/${norm}?text=${waText}`, "_blank", "noopener,noreferrer");
-
-        wrapEl.classList.remove("hidden");
-        btnCheck.classList.remove("hidden");
-        statusEl.textContent = `⏳ Menunggu Kontak ${slot} mengklik link konfirmasi di WA...`;
-        statusEl.className = "text-[11px] text-amber-700 font-semibold";
-
-        // Auto-poll status setiap 5 detik (maksimal 5 menit)
-        stopWaPoll(slot);
-        let tries = 0;
-        const timer = setInterval(() => {
-          tries++;
-          if (tries > 60) {
-            stopWaPoll(slot);
-            return;
-          }
-          checkWaConfirmationStatus(slot, false);
-        }, 5000);
-        if (slot === 1) wa1PollTimer = timer;
-        else wa2PollTimer = timer;
-      }
-
-      btnTestWa1.addEventListener("click", () => handleSendWaConfirmLink(1));
-      btnTestWa2.addEventListener("click", () => handleSendWaConfirmLink(2));
-      btnCheckWa1.addEventListener("click", () => checkWaConfirmationStatus(1, true));
-      btnCheckWa2.addEventListener("click", () => checkWaConfirmationStatus(2, true));
-
-      phone1Input.addEventListener("input", () => {
-        if (wa1Token || wa1VerifiedPhone) {
-          wa1Token = "";
-          wa1VerifiedPhone = "";
-          stopWaPoll(1);
-          wrapStatusWa1.classList.add("hidden");
-        }
-        updateStep2GateUI();
-      });
-
-      phone2Input.addEventListener("input", () => {
-        if (wa2Token || wa2VerifiedPhone) {
-          wa2Token = "";
-          wa2VerifiedPhone = "";
-          stopWaPoll(2);
-          wrapStatusWa2.classList.add("hidden");
-        }
-        updateStep2GateUI();
-      });
-
-      window.addEventListener("appinstalled", () => {
-        pwaInstalled = true;
-        installBanner.classList.add("hidden");
-        updateStep2GateUI();
-      });
-
-      function updateOfflineButtonState() {
-        btnSaveLocal.disabled = !gpsGatePassed || !sheetSubmitted;
-        if (sheetSubmitted) {
-          lockOfflineHint.innerHTML =
-            '✅ Data sudah tersimpan di database kami. Klik <strong>2. Simpan di HP (Offline)</strong> agar siap dipakai saat 0 sinyal!';
-          lockOfflineHint.className = "text-[11px] text-emerald-700 font-semibold text-center";
-        } else {
-          lockOfflineHint.innerHTML =
-            '🔒 Tombol <strong>Simpan di HP (Offline)</strong> otomatis aktif setelah email terverifikasi OTP &amp; data berhasil dikirim ke database kami.';
-          lockOfflineHint.className = "text-[11px] text-slate-500 text-center";
-        }
-      }
-
-      // Per-field strict validation
-      function validateAllFields() {
-        const d = readProfileForm();
+      function validateForm(d) {
         let valid = true;
 
-        // 1. Nama (hanya string / huruf)
-        if (!d.nama) {
-          setFieldError("f-nama", "err-nama", "Nama lengkap wajib diisi.");
+        if (!d.nama || !STRING_ONLY_REGEX.test(d.nama)) {
+          setFieldError(
+            "f-nama",
+            "err-nama",
+            "Nama lengkap wajib diisi (hanya huruf/string).",
+          );
           valid = false;
-        } else if (!STRING_ONLY_REGEX.test(d.nama)) {
-          setFieldError("f-nama", "err-nama", "Nama hanya boleh huruf/string (tanpa angka atau simbol).");
-          valid = false;
-        } else {
-          setFieldError("f-nama", "err-nama", "");
-        }
+        } else setFieldError("f-nama", "err-nama", "");
 
-        // 1b. Nomor HP Pendaftar (Indonesia)
-        const pHikerClean = cleanPhoneInput(d.noHpPendaftar);
-        if (!pHikerClean) {
-          setFieldError("f-phone-hiker", "err-phone-hiker", "Nomor HP pendaftar wajib diisi.");
-          valid = false;
-        } else if (!ID_PHONE_REGEX.test(pHikerClean)) {
+        if (!d.noHpPendaftar || !ID_PHONE_REGEX.test(d.noHpPendaftar)) {
           setFieldError(
             "f-phone-hiker",
             "err-phone-hiker",
-            "Gunakan nomor HP Indonesia valid (08 / 628 / +628, 10–14 digit).",
+            "Nomor HP Indonesia valid (08 / 628 / +628, 10–14 digit).",
           );
           valid = false;
-        } else {
-          setFieldError("f-phone-hiker", "err-phone-hiker", "");
-        }
+        } else setFieldError("f-phone-hiker", "err-phone-hiker", "");
 
-        // 2. Asal Kota (hanya string / huruf)
-        if (!d.asalKota) {
-          setFieldError("f-kota", "err-kota", "Asal kota wajib diisi.");
+        if (!d.asalKota || !STRING_ONLY_REGEX.test(d.asalKota)) {
+          setFieldError(
+            "f-kota",
+            "err-kota",
+            "Asal kota wajib diisi (hanya huruf/string).",
+          );
           valid = false;
-        } else if (!STRING_ONLY_REGEX.test(d.asalKota)) {
-          setFieldError("f-kota", "err-kota", "Asal kota hanya boleh huruf/string (tanpa angka).");
-          valid = false;
-        } else {
-          setFieldError("f-kota", "err-kota", "");
-        }
+        } else setFieldError("f-kota", "err-kota", "");
 
-        // 3. Email
-        if (!d.email) {
-          setFieldError("f-email", "err-email", "Email wajib diisi untuk verifikasi OTP.");
-          valid = false;
-        } else if (!EMAIL_REGEX.test(d.email)) {
-          setFieldError("f-email", "err-email", "Format email tidak valid (contoh: nama@gmail.com).");
-          valid = false;
-        } else {
-          setFieldError("f-email", "err-email", "");
-        }
-
-        // 4. Nomor HP 1 (Indonesia)
-        const p1Clean = cleanPhoneInput(d.targetPhone1);
-        if (!p1Clean) {
-          setFieldError("f-target-phone-1", "err-phone-1", "Nomor HP darurat 1 wajib diisi.");
-          valid = false;
-        } else if (!ID_PHONE_REGEX.test(p1Clean)) {
+        if (!d.targetPhone1 || !ID_PHONE_REGEX.test(d.targetPhone1)) {
           setFieldError(
             "f-target-phone-1",
             "err-phone-1",
-            "Gunakan nomor HP Indonesia valid (diawali 08 / 628 / +628, 10–14 digit).",
+            "Nomor HP Indonesia valid (08 / 628 / +628, 10–14 digit).",
           );
           valid = false;
-        } else {
-          setFieldError("f-target-phone-1", "err-phone-1", "");
-        }
+        } else setFieldError("f-target-phone-1", "err-phone-1", "");
 
-        // 5. Nama Penerima 1 (hanya string)
-        if (!d.targetName1) {
-          setFieldError("f-target-name-1", "err-name-1", "Nama penerima 1 wajib diisi.");
+        if (!d.targetName1 || !STRING_ONLY_REGEX.test(d.targetName1)) {
+          setFieldError(
+            "f-target-name-1",
+            "err-name-1",
+            "Nama penerima 1 wajib diisi (hanya huruf/string).",
+          );
           valid = false;
-        } else if (!STRING_ONLY_REGEX.test(d.targetName1)) {
-          setFieldError("f-target-name-1", "err-name-1", "Nama penerima 1 hanya boleh huruf/string (tanpa angka).");
-          valid = false;
-        } else {
-          setFieldError("f-target-name-1", "err-name-1", "");
-        }
+        } else setFieldError("f-target-name-1", "err-name-1", "");
 
-        // 6. Nomor HP 2 (Indonesia & tidak sama dengan HP 1)
-        const p2Clean = cleanPhoneInput(d.targetPhone2);
-        if (!p2Clean) {
-          setFieldError("f-target-phone-2", "err-phone-2", "Nomor HP darurat 2 wajib diisi (minimal 2 nomor).");
-          valid = false;
-        } else if (!ID_PHONE_REGEX.test(p2Clean)) {
+        if (!d.targetPhone2 || !ID_PHONE_REGEX.test(d.targetPhone2)) {
           setFieldError(
             "f-target-phone-2",
             "err-phone-2",
-            "Gunakan nomor HP Indonesia valid (diawali 08 / 628 / +628, 10–14 digit).",
+            "Nomor HP Indonesia valid (08 / 628 / +628, 10–14 digit).",
           );
           valid = false;
-        } else if (ID_PHONE_REGEX.test(p1Clean) && normalizeIdPhone(p1Clean) === normalizeIdPhone(p2Clean)) {
-          setFieldError("f-target-phone-2", "err-phone-2", "Nomor HP Darurat 2 harus berbeda dengan Nomor HP Darurat 1.");
+        } else if (
+          ID_PHONE_REGEX.test(d.targetPhone1) &&
+          normalizeIdPhone(d.targetPhone1) === normalizeIdPhone(d.targetPhone2)
+        ) {
+          setFieldError(
+            "f-target-phone-2",
+            "err-phone-2",
+            "Nomor HP Darurat 2 harus berbeda dengan Nomor 1.",
+          );
           valid = false;
-        } else {
-          setFieldError("f-target-phone-2", "err-phone-2", "");
-        }
+        } else setFieldError("f-target-phone-2", "err-phone-2", "");
 
-        // 7. Nama Penerima 2 (hanya string)
-        if (!d.targetName2) {
-          setFieldError("f-target-name-2", "err-name-2", "Nama penerima 2 wajib diisi.");
+        if (!d.targetName2 || !STRING_ONLY_REGEX.test(d.targetName2)) {
+          setFieldError(
+            "f-target-name-2",
+            "err-name-2",
+            "Nama penerima 2 wajib diisi (hanya huruf/string).",
+          );
           valid = false;
-        } else if (!STRING_ONLY_REGEX.test(d.targetName2)) {
-          setFieldError("f-target-name-2", "err-name-2", "Nama penerima 2 hanya boleh huruf/string (tanpa angka).");
-          valid = false;
-        } else {
-          setFieldError("f-target-name-2", "err-name-2", "");
-        }
+        } else setFieldError("f-target-name-2", "err-name-2", "");
 
-        // 8. Gunung
         if (!d.gunung) {
-          setFieldError("f-gunung", "err-gunung", "Pilih gunung tujuan pendakian.");
+          setFieldError(
+            "f-gunung",
+            "err-gunung",
+            "Pilih gunung tujuan pendakian.",
+          );
           valid = false;
-        } else {
-          setFieldError("f-gunung", "err-gunung", "");
-        }
+        } else setFieldError("f-gunung", "err-gunung", "");
 
         if (d.gunung === "Lainnya") {
           if (!d.gunungLainnya || !STRING_ONLY_REGEX.test(d.gunungLainnya)) {
-            setFieldError("f-gunung-lainnya", "err-gunung-lainnya", "Isi nama gunung hanya dengan huruf/string.");
+            setFieldError(
+              "f-gunung-lainnya",
+              "err-gunung-lainnya",
+              "Isi nama gunung hanya dengan huruf/string.",
+            );
             valid = false;
-          } else {
-            setFieldError("f-gunung-lainnya", "err-gunung-lainnya", "");
-          }
-        } else {
-          setFieldError("f-gunung-lainnya", "err-gunung-lainnya", "");
-        }
+          } else setFieldError("f-gunung-lainnya", "err-gunung-lainnya", "");
+        } else setFieldError("f-gunung-lainnya", "err-gunung-lainnya", "");
 
-        // 9. Tanggal Berangkat & Tanggal Pulang (Mandatory)
         const errTgl = document.getElementById("err-tanggal");
         if (!d.tglNaik) {
-          setFieldError("f-tgl-naik", "err-tgl-naik", "Tanggal berangkat wajib diisi.");
+          setFieldError(
+            "f-tgl-naik",
+            "err-tgl-naik",
+            "Tanggal berangkat wajib diisi.",
+          );
           valid = false;
-        } else {
-          setFieldError("f-tgl-naik", "err-tgl-naik", "");
-        }
+        } else setFieldError("f-tgl-naik", "err-tgl-naik", "");
 
         if (!d.tglTurun) {
-          setFieldError("f-tgl-turun", "err-tgl-turun", "Tanggal pulang wajib diisi.");
+          setFieldError(
+            "f-tgl-turun",
+            "err-tgl-turun",
+            "Tanggal pulang wajib diisi.",
+          );
           valid = false;
-        } else {
-          setFieldError("f-tgl-turun", "err-tgl-turun", "");
-        }
+        } else setFieldError("f-tgl-turun", "err-tgl-turun", "");
 
         if (d.tglNaik && d.tglTurun && d.tglTurun < d.tglNaik) {
-          errTgl.textContent = "Tanggal pulang tidak boleh lebih awal dari tanggal berangkat.";
+          errTgl.textContent =
+            "Tanggal pulang tidak boleh lebih awal dari tanggal berangkat.";
           errTgl.classList.remove("hidden");
           valid = false;
         } else {
@@ -1798,464 +2027,121 @@ const JAVA_MOUNTAINS = [
           errTgl.classList.add("hidden");
         }
 
-        // 10. Foto Close-Up (Wajib)
         if (!compressedPhotoBase64) {
-          setFieldError("f-photo", "err-photo", "Foto close-up wajah pendaki wajib diambil/diunggah.");
+          setFieldError(
+            "f-photo",
+            "err-photo",
+            "Foto close-up wajah pendaki wajib diambil/diunggah.",
+          );
           valid = false;
-        } else {
-          setFieldError("f-photo", "err-photo", "");
-        }
+        } else setFieldError("f-photo", "err-photo", "");
 
-        // 11. User Consent (Wajib)
         if (!consentCheckbox.checked) {
           setFieldError(
             "f-consent",
             "err-consent",
-            "Anda wajib mencentang pernyataan kebenaran data terlebih dahulu.",
+            "Anda wajib mencentang pernyataan kebenaran data.",
           );
           valid = false;
-        } else {
-          setFieldError("f-consent", "err-consent", "");
-        }
+        } else setFieldError("f-consent", "err-consent", "");
 
         return valid;
       }
 
-      // Horizontal Timeline Stepper UI Update (2 Langkah: Pra-Pendakian -> Terima Kasih)
-      function updateStepperUI() {
-        const p = getProfile();
-        const step1Done = isProfileSavedOffline(p);
-        const step2Done = activeTab === "thankyou";
-
-        stepperProgressBar.style.width = activeTab === "thankyou" ? "50%" : "0%";
-
-        const configs = [
-          { key: "profile", num: "1", done: step1Done },
-          { key: "thankyou", num: "2", done: step2Done },
-        ];
-
-        configs.forEach(({ key, num, done }) => {
-          const circle = document.getElementById(`step-circle-${key}`);
-          const label = document.getElementById(`step-label-${key}`);
-          const isActive = activeTab === key;
-
-          if (isActive) {
-            circle.className =
-              "w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm border-2 transition-all bg-[#FF8000] border-[#FF8000] text-white shadow-md shadow-[#FF8000]/30 scale-105";
-            circle.textContent = done ? "✓" : num;
-            label.className = "mt-2 text-xs sm:text-sm font-extrabold text-[#065143] leading-tight";
-          } else if (done) {
-            circle.className =
-              "w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm border-2 transition-all bg-[#065143] border-[#065143] text-white";
-            circle.textContent = "✓";
-            label.className = "mt-2 text-xs sm:text-sm font-bold text-[#065143] leading-tight";
-          } else {
-            circle.className =
-              "w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm border-2 transition-all bg-white border-slate-300 text-slate-500 group-hover:border-[#065143]";
-            circle.textContent = num;
-            label.className = "mt-2 text-xs sm:text-sm font-bold text-slate-500 leading-tight";
-          }
-        });
-      }
-
-      function switchTab(tabName) {
-        activeTab = tabName;
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
-        const targetPanel = document.getElementById(`panel-${tabName}`);
-        if (targetPanel) targetPanel.classList.remove("hidden");
-        updateStepperUI();
-      }
-
-      document.querySelectorAll(".step-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (btn.dataset.tab === "thankyou" && !isStep2Unlocked()) return;
-          switchTab(btn.dataset.tab);
-        });
-      });
-      btnNextToSos?.addEventListener("click", () => {
-        if (!isStep2Unlocked()) return;
-        switchTab("thankyou");
-      });
-      btnOpenEmergencyMode?.addEventListener("click", () => switchTab("emergency"));
-      btnBackToForm?.addEventListener("click", () => switchTab("profile"));
-      document.getElementById("btn-jump-profile")?.addEventListener("click", () => switchTab("profile"));
-      document.getElementById("btn-edit-profile-mini")?.addEventListener("click", () => switchTab("profile"));
-
-      function syncGunungLainnyaVisibility() {
-        const isOther = gunungSelect.value === "Lainnya";
-        wrapGunungLainnya.classList.toggle("hidden", !isOther);
-      }
-      gunungSelect.addEventListener("change", syncGunungLainnyaVisibility);
-
-      // Reset offline save lock if user edits data fields (abaikan input OTP)
-      profileForm.addEventListener("input", (e) => {
-        if (e.target && e.target.id === "f-otp") {
-          return;
-        }
-        if (sheetSubmitted || savedOfflineNow) {
-          sheetSubmitted = false;
-          savedOfflineNow = false;
-          updateOfflineButtonState();
-          updateStep2GateUI();
-        }
-      });
-
-      // Reset OTP verified state if email changes
-      emailInput.addEventListener("input", () => {
-        const val = emailInput.value.trim().toLowerCase();
-        if (verifiedEmail && val !== verifiedEmail) {
-          verifiedEmail = "";
-          verifyToken = "";
-          badgeEmailVerified.classList.add("hidden");
-          otpVerifyRow.classList.add("hidden");
-          updateStep2GateUI();
-        }
-      });
-
-      // Network Status
-      function updateNetworkBadge() {
-        const online = navigator.onLine;
-        dotNetwork.className = online ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-red-400";
-        textNetwork.textContent = online ? "Online" : "Offline (Tanpa Internet)";
-      }
-      window.addEventListener("online", updateNetworkBadge);
-      window.addEventListener("offline", updateNetworkBadge);
-      updateNetworkBadge();
-
-      // Service Worker Registration
-      if ("serviceWorker" in navigator) {
-        const swPath = `${base}/sos-sw.js`;
-        navigator.serviceWorker
-          .register(swPath, { scope: `${base}/` })
-          .then(() => {
-            dotPwa.className = "w-2 h-2 rounded-full bg-emerald-400";
-            textPwa.textContent = "Siap Offline";
-          })
-          .catch(() => {
-            dotPwa.className = "w-2 h-2 rounded-full bg-red-400";
-            textPwa.textContent = "Offline Gagal";
-          });
-      } else {
-        dotPwa.className = "w-2 h-2 rounded-full bg-slate-400";
-        textPwa.textContent = "Browser Lama";
-      }
-
-      // PWA Install Prompt Handling
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-      if (isStandalone) {
-        installBanner.classList.add("hidden");
-      }
-
-      window.addEventListener("beforeinstallprompt", (e) => {
+      // SINGLE CTA: SIMPAN -> Kirim ke Database + Simpan di HP -> Lanjut ke Step 4 (Install)
+      profileForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        deferredInstallPrompt = e;
-        btnInstallPwa.classList.remove("hidden");
-      });
+        const data = readFormData();
 
-      btnInstallPwa?.addEventListener("click", async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          pwaInstalled = true;
-          installBanner.classList.add("hidden");
-          updateStep2GateUI();
-        }
-        deferredInstallPrompt = null;
-      });
-
-      btnIosGuide?.addEventListener("click", () => iosGuideBox.classList.toggle("hidden"));
-      btnCloseGuide?.addEventListener("click", () => iosGuideBox.classList.add("hidden"));
-
-      // Google Apps Script API helper
-      async function postToGoogleSheet(payload) {
-        if (!SCRIPT_URL) {
-          return { ok: false, reason: "no-url", message: "URL Apps Script belum dikonfigurasi." };
-        }
-        if (!navigator.onLine) {
-          return { ok: false, reason: "offline", message: "Perangkat sedang offline." };
-        }
-        try {
-          const res = await fetch(SCRIPT_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(payload),
-          });
-          if (!res.ok) {
-            return { ok: false, reason: "http-error", message: `HTTP ${res.status}` };
-          }
-          const text = await res.text();
-          let json = null;
-          try {
-            json = JSON.parse(text);
-          } catch {
-            return {
-              ok: false,
-              reason: "invalid-response",
-              message: "Balasan Apps Script bukan JSON (pastikan Deploy Web App akses 'Anyone / Siapa saja').",
-            };
-          }
-          if (json && json.status === "success") {
-            return { ok: true, data: json };
-          }
-          return {
-            ok: false,
-            reason: "script-error",
-            message: (json && json.message) || "Apps Script mengembalikan error.",
-          };
-        } catch (err) {
-          return { ok: false, reason: "network-error", message: String(err) };
-        }
-      }
-
-      // Send OTP Handler
-      btnSendOtp.addEventListener("click", async () => {
-        const email = emailInput.value.trim().toLowerCase();
-        const nama = document.getElementById("f-nama").value.trim();
-
-        if (!email || !EMAIL_REGEX.test(email)) {
-          setFieldError("f-email", "err-email", "Masukkan alamat email yang valid terlebih dahulu.");
-          return;
-        }
-        setFieldError("f-email", "err-email", "");
-
-        if (!navigator.onLine) {
-          showBox(otpFeedback, "Butuh koneksi internet untuk mengirim kode OTP ke email.", "warn");
-          return;
-        }
-
-        btnSendOtp.disabled = true;
-        btnSendOtp.textContent = "Mengirim OTP...";
-        const res = await postToGoogleSheet({ action: "send_otp", email, nama });
-
-        if (res.ok) {
-          otpVerifyRow.classList.remove("hidden");
-          otpInput.focus();
-          showBox(
-            otpFeedback,
-            `Kode OTP 6 digit telah dikirim ke ${email}. Cek Inbox atau folder Spam (berlaku 10 menit).`,
-            "success",
-          );
-          // 60s resend cooldown
-          let sec = 60;
-          if (otpCooldownTimer) clearInterval(otpCooldownTimer);
-          btnSendOtp.textContent = `Kirim Ulang (${sec}d)`;
-          otpCooldownTimer = setInterval(() => {
-            sec--;
-            if (sec <= 0) {
-              clearInterval(otpCooldownTimer);
-              otpCooldownTimer = null;
-              btnSendOtp.textContent = "Kirim Ulang OTP";
-              updateSendOtpButtonState();
-            } else {
-              btnSendOtp.textContent = `Kirim Ulang (${sec}d)`;
-            }
-          }, 1000);
-        } else {
-          btnSendOtp.disabled = false;
-          btnSendOtp.textContent = "Kirim Kode OTP";
-          showBox(otpFeedback, `Gagal kirim OTP: ${res.message}`, "error");
-        }
-      });
-
-      // Verify OTP Handler
-      btnVerifyOtp.addEventListener("click", async () => {
-        const email = emailInput.value.trim().toLowerCase();
-        const otp = otpInput.value.trim();
-
-        if (!/^[0-9]{6}$/.test(otp)) {
-          showBox(otpFeedback, "Kode OTP harus 6 digit angka.", "error");
-          return;
-        }
-
-        btnVerifyOtp.disabled = true;
-        btnVerifyOtp.textContent = "Memverifikasi...";
-        const res = await postToGoogleSheet({ action: "verify_otp", email, otp });
-        btnVerifyOtp.disabled = false;
-        btnVerifyOtp.textContent = "Verifikasi OTP";
-
-        if (res.ok && res.data && res.data.verifyToken) {
-          verifiedEmail = email;
-          verifyToken = res.data.verifyToken;
-          badgeEmailVerified.classList.remove("hidden");
-          otpVerifyRow.classList.add("hidden");
-          otpInput.value = "";
-          updateStep2GateUI();
-          showBox(otpFeedback, "Email berhasil diverifikasi! Pastikan juga Konfirmasi WA 1 & 2, lalu klik '1. Kirim ke Database Kami'.", "success");
-        } else {
-          showBox(otpFeedback, `Verifikasi OTP gagal: ${res.message}`, "error");
-        }
-      });
-
-      // Profile UI Sync (Step 1 inputs reset on page refresh; Step 2 summary reads saved offline profile)
-      function hydrateProfileUI(fillFormInputs = false) {
-        const p = getProfile();
-        if (fillFormInputs) {
-          document.getElementById("f-nama").value = p.nama || "";
-          document.getElementById("f-phone-hiker").value = p.noHpPendaftar || "";
-          emailInput.value = p.email || "";
-          document.getElementById("f-kota").value = p.asalKota || "";
-          document.getElementById("f-target-phone-1").value = p.targetPhone1 || "";
-          document.getElementById("f-target-name-1").value = p.targetName1 || "";
-          document.getElementById("f-target-phone-2").value = p.targetPhone2 || "";
-          document.getElementById("f-target-name-2").value = p.targetName2 || "";
-          gunungSelect.value = p.gunung || "";
-          gunungLainnyaInput.value = p.gunungLainnya || "";
-          document.getElementById("f-jalur").value = p.jalur || "";
-          document.getElementById("f-jumlah").value = p.jumlahTim || "1";
-          document.getElementById("f-goldar").value = p.golDarah || "-";
-          document.getElementById("f-tgl-naik").value = p.tglNaik || "";
-          document.getElementById("f-tgl-turun").value = p.tglTurun || "";
-        } else {
-          profileForm.reset();
-        }
-
-        syncGunungLainnyaVisibility();
-
-        const savedOffline = isProfileSavedOffline(p);
-        profileWarning.classList.toggle("hidden", savedOffline);
-
-        const activeRegId = currentRegId || p.regId || "";
-        if (thankyouRegId) {
-          thankyouRegId.textContent = activeRegId || "—";
-        }
-
-        const gName = getEffectiveGunung(p);
-        if (p.nama) {
-          summaryHiker.textContent = `${activeRegId ? `[${activeRegId}] ` : ""}${p.nama}${gName ? ` • ${gName}` : ""}${p.jalur ? ` ${p.jalur}` : ""}`;
-        } else {
-          summaryHiker.textContent = "Belum diisi — lengkapi Langkah 1";
-        }
-
-        const c1 = p.targetPhone1 ? `${p.targetName1 || "Kontak 1"} (${p.targetPhone1})` : "Belum diatur";
-        const c2 = p.targetPhone2 ? `${p.targetName2 || "Kontak 2"} (${p.targetPhone2})` : "Belum diatur";
-        summaryTarget.textContent = `1) ${c1}  |  2) ${c2}`;
-
-        labelSms1.textContent = p.targetName1 ? `SMS 1: ${p.targetName1}` : "Kirim SMS Kontak 1";
-        labelSms2.textContent = p.targetName2 ? `SMS 2: ${p.targetName2}` : "Kirim SMS Kontak 2";
-
-        buildSmsMessage();
-        updateStepperUI();
-        updateOfflineButtonState();
-        updateSendOtpButtonState();
-        updateStep2GateUI();
-      }
-
-      function readProfileForm() {
-        return {
-          regId: currentRegId || getProfile().regId || "",
-          nama: document.getElementById("f-nama").value.trim(),
-          noHpPendaftar: cleanPhoneInput(document.getElementById("f-phone-hiker").value),
-          email: emailInput.value.trim().toLowerCase(),
-          asalKota: document.getElementById("f-kota").value.trim(),
-          targetPhone1: cleanPhoneInput(document.getElementById("f-target-phone-1").value),
-          targetName1: document.getElementById("f-target-name-1").value.trim(),
-          targetPhone2: cleanPhoneInput(document.getElementById("f-target-phone-2").value),
-          targetName2: document.getElementById("f-target-name-2").value.trim(),
-          gunung: gunungSelect.value,
-          gunungLainnya: gunungLainnyaInput.value.trim(),
-          jalur: document.getElementById("f-jalur").value.trim(),
-          jumlahTim: document.getElementById("f-jumlah").value || "1",
-          golDarah: document.getElementById("f-goldar").value || "-",
-          tglNaik: document.getElementById("f-tgl-naik").value,
-          tglTurun: document.getElementById("f-tgl-turun").value,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-
-      // CTA 1: Kirim ke Google Sheet (harus lolos validasi + OTP terverifikasi)
-      btnSaveAndSync.addEventListener("click", async () => {
-        if (!validateAllFields()) {
-          showBox(profileFeedback, "Periksa kembali kolom yang bertanda merah di atas.", "error");
-          return;
-        }
-
-        const data = readProfileForm();
-        if (!verifyToken || verifiedEmail !== data.email) {
+        if (!validateForm(data)) {
           showBox(
             profileFeedback,
-            "Email belum diverifikasi OTP. Klik 'Kirim Kode OTP' lalu masukkan 6 digit kodenya terlebih dahulu.",
-            "warn",
+            "Periksa kembali kolom yang bertanda merah di atas.",
+            "error",
           );
           return;
         }
 
-        const p1Norm = normalizeIdPhone(data.targetPhone1);
-        const p2Norm = normalizeIdPhone(data.targetPhone2);
-        if (!wa1Token || !wa2Token || wa1VerifiedPhone !== p1Norm || wa2VerifiedPhone !== p2Norm) {
+        if (!verifyToken || !verifiedEmail || verifiedEmail !== data.email) {
           showBox(
             profileFeedback,
-            "Kedua kontak darurat WA wajib mengklik link konfirmasi terlebih dahulu (klik 'Kirim Link WA 1' & 'Kirim Link WA 2').",
+            "Sesi Google SSO belum valid. Silakan login Google ulang.",
             "warn",
           );
+          goToStep("step2");
           return;
         }
 
-        btnSaveAndSync.disabled = true;
-        btnSaveAndSync.textContent = "Mengirim ke database kami...";
+        btnSaveAll.disabled = true;
+        btnSaveAll.textContent = "Menyimpan ke Database & HP...";
 
-        const result = await postToGoogleSheet({
+        const res = await postToBackend({
           action: "register_hike",
           ...data,
           gunungFinal: getEffectiveGunung(data),
           verifyToken,
-          waToken1: wa1Token,
-          waToken2: wa2Token,
           photoBase64: compressedPhotoBase64,
           photoMimeType: "image/jpeg",
-          userConsent: consentCheckbox.checked,
+          userConsent: true,
         });
 
-        btnSaveAndSync.disabled = false;
-        btnSaveAndSync.textContent = "1. Kirim ke Database Kami";
+        btnSaveAll.disabled = false;
+        btnSaveAll.textContent = "Simpan";
 
-        if (result.ok) {
-          sheetSubmitted = true;
-          currentRegId = (result.data && result.data.regId) || "";
-          if (thankyouRegId && currentRegId) {
-            thankyouRegId.textContent = currentRegId;
-          }
-          updateOfflineButtonState();
-          updateStep2GateUI();
+        if (res.ok) {
+          currentRegId = (res.data && res.data.regId) || "";
+          const offlinePayload = {
+            ...data,
+            regId: currentRegId,
+            syncedToSheet: true,
+          };
+          saveJSON(STORAGE_PROFILE, offlinePayload);
+          hydrateEmergencyUI();
+          goToStep("step4");
+        } else {
           showBox(
             profileFeedback,
-            `Berhasil dikirim ke database kami! ID Pendaftaran: ${currentRegId || "-"}. Sekarang klik tombol '2. Simpan di HP (Offline)' di sebelahnya.`,
-            "success",
+            `Gagal menyimpan ke database kami: ${res.message}`,
+            "error",
           );
+        }
+      });
+
+      // ============================================================
+      // STEP 5 & MODE DARURAT OFFLINE (GPS & SMS)
+      // ============================================================
+      function hydrateEmergencyUI() {
+        const p = getProfile();
+        const activeId = currentRegId || p.regId || "";
+        if (thankyouRegId) thankyouRegId.textContent = activeId || "—";
+
+        const gName = getEffectiveGunung(p);
+        if (p.nama) {
+          summaryHiker.textContent = `${activeId ? `[${activeId}] ` : ""}${p.nama}${gName ? ` • ${gName}` : ""}${p.jalur ? ` ${p.jalur}` : ""}`;
         } else {
-          sheetSubmitted = false;
-          updateOfflineButtonState();
-          updateStep2GateUI();
-          showBox(profileFeedback, `Gagal kirim ke database kami: ${result.message}`, "error");
+          summaryHiker.textContent = "Belum ada data tersimpan di HP";
         }
-      });
 
-      // CTA 2: Simpan di HP (Offline) — hanya aktif setelah berhasil kirim ke database kami
-      profileForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        if (!sheetSubmitted) {
-          showBox(profileFeedback, "Kirim data ke database kami terlebih dahulu sebelum menyimpan offline.", "warn");
-          return;
-        }
-        if (!validateAllFields()) return;
-        const data = {
-          ...readProfileForm(),
-          syncedToSheet: true,
-        };
-        savedOfflineNow = true;
-        saveJSON(STORAGE_PROFILE, data);
-        hydrateProfileUI(true);
-        showBox(
-          profileFeedback,
-          "Data pra-pendakian berhasil disimpan di memori HP (Offline Ready)! Klik 'Lanjut ke Langkah 2 (Selesai)' di bawah.",
-          "success",
-        );
-      });
+        const c1 = p.targetPhone1
+          ? `${p.targetName1 || "Kontak 1"} (${p.targetPhone1})`
+          : "Belum diatur";
+        const c2 = p.targetPhone2
+          ? `${p.targetName2 || "Kontak 2"} (${p.targetPhone2})`
+          : "Belum diatur";
+        summaryTarget.textContent = `1) ${c1}  |  2) ${c2}`;
 
-      // Copy ID Pendaftaran button on Thank You Page
+        labelSms1.textContent = p.targetName1
+          ? `SMS 1: ${p.targetName1}`
+          : "Kirim SMS Kontak 1";
+        labelSms2.textContent = p.targetName2
+          ? `SMS 2: ${p.targetName2}`
+          : "Kirim SMS Kontak 2";
+
+        buildSmsMessage();
+      }
+
       btnCopyRegId?.addEventListener("click", async () => {
-        const idText = (thankyouRegId && thankyouRegId.textContent || "").trim();
+        const idText = (thankyouRegId.textContent || "").trim();
         if (!idText || idText === "—") return;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2266,14 +2152,24 @@ const JAVA_MOUNTAINS = [
         } catch {}
       });
 
-      // Build ultra-compact SMS text: "<STATUS> [<ID>] <LAT>, <LNG>\nhttps://maps.google.com/?q=<LAT>,<LNG>"
+      btnOpenEmergencyMode?.addEventListener("click", () =>
+        goToStep("emergency"),
+      );
+      btnBackToThanks?.addEventListener("click", () => goToStep("step5"));
+
       function buildSmsMessage() {
         const p = getProfile();
         const regId = currentRegId || p.regId || "";
         const idPart = regId ? ` [${regId}]` : "";
-        const lat = currentCoords ? currentCoords.lat.toFixed(6) : "BELUM_DAPAT_GPS";
-        const lng = currentCoords ? currentCoords.lng.toFixed(6) : "BELUM_DAPAT_GPS";
-        const mapsLink = currentCoords ? `https://maps.google.com/?q=${lat},${lng}` : "-";
+        const lat = currentCoords
+          ? currentCoords.lat.toFixed(6)
+          : "BELUM_DAPAT_GPS";
+        const lng = currentCoords
+          ? currentCoords.lng.toFixed(6)
+          : "BELUM_DAPAT_GPS";
+        const mapsLink = currentCoords
+          ? `https://maps.google.com/?q=${lat},${lng}`
+          : "-";
 
         const msg = `${currentStatus}${idPart} ${lat}, ${lng}\n${mapsLink}`;
         smsPreview.value = msg;
@@ -2289,38 +2185,44 @@ const JAVA_MOUNTAINS = [
         const separator = isIOS ? "&" : "?";
         const encoded = encodeURIComponent(msg);
 
-        btnSendSms1.href = phone1 ? `sms:${phone1}${separator}body=${encoded}` : `sms:${separator}body=${encoded}`;
-        btnSendSms2.href = phone2 ? `sms:${phone2}${separator}body=${encoded}` : `sms:${separator}body=${encoded}`;
+        btnSendSms1.href = phone1
+          ? `sms:${phone1}${separator}body=${encoded}`
+          : `sms:${separator}body=${encoded}`;
+        btnSendSms2.href = phone2
+          ? `sms:${phone2}${separator}body=${encoded}`
+          : `sms:${separator}body=${encoded}`;
       }
 
-      smsPreview.addEventListener("input", () => updateSmsHrefs(smsPreview.value));
+      smsPreview.addEventListener("input", () =>
+        updateSmsHrefs(smsPreview.value),
+      );
 
-      // Status Chips
       document.querySelectorAll(".status-chip").forEach((chip) => {
         chip.addEventListener("click", () => {
           currentStatus = chip.dataset.status;
           document.querySelectorAll(".status-chip").forEach((c) => {
             const active = c === chip;
             if (active) {
-              if (currentStatus.includes("AMAN")) {
-                c.className = "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer border-emerald-500 bg-emerald-50 text-emerald-700";
-              } else {
-                c.className = "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer border-red-500 bg-red-50 text-red-700";
-              }
+              c.className = currentStatus.includes("AMAN")
+                ? "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer border-emerald-500 bg-emerald-50 text-emerald-700"
+                : "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer border-red-500 bg-red-50 text-red-700";
             } else {
-              c.className = "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-400";
+              c.className =
+                "status-chip py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-400";
             }
           });
           buildSmsMessage();
         });
       });
 
-      // Render Coordinates
       function renderCoords(c) {
         if (!c) return;
         coordDecimal.textContent = `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`;
         coordDms.textContent = `DMS: ${formatDMS(c.lat, true)}  ${formatDMS(c.lng, false)}`;
-        coordAltitude.textContent = c.altitude !== null && c.altitude !== undefined ? `${Math.round(c.altitude)} mdpl` : "N/A";
+        coordAltitude.textContent =
+          c.altitude !== null && c.altitude !== undefined
+            ? `${Math.round(c.altitude)} mdpl`
+            : "N/A";
         coordTime.textContent = formatTime(c.timestamp);
 
         const acc = Math.round(c.accuracy || 0);
@@ -2329,29 +2231,26 @@ const JAVA_MOUNTAINS = [
           acc <= 20
             ? "self-start sm:self-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"
             : acc <= 50
-            ? "self-start sm:self-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800"
-            : "self-start sm:self-center px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700";
+              ? "self-start sm:self-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800"
+              : "self-start sm:self-center px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700";
 
         buildSmsMessage();
-        updateStepperUI();
       }
 
-      // GPS Start / Stop
       function startGps() {
         gpsError.classList.add("hidden");
         if (!("geolocation" in navigator)) {
-          gpsError.textContent = "Perangkat/browser ini tidak mendukung Geolocation GPS.";
+          gpsError.textContent =
+            "Perangkat/browser ini tidak mendukung Geolocation GPS.";
           gpsError.classList.remove("hidden");
           return;
         }
-
-        if (watchId !== null) {
-          navigator.geolocation.clearWatch(watchId);
-        }
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
 
         btnStartGpsText.textContent = "Mencari Sinyal Satelit GPS...";
         btnStopGps.disabled = false;
-        gpsLiveDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping";
+        gpsLiveDot.className =
+          "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping";
 
         watchId = navigator.geolocation.watchPosition(
           (pos) => {
@@ -2368,18 +2267,19 @@ const JAVA_MOUNTAINS = [
           },
           (err) => {
             let msg = "Gagal mengambil GPS.";
-            if (err.code === 1) msg = "Izin lokasi ditolak. Aktifkan izin Lokasi (GPS) untuk browser ini di Pengaturan HP.";
-            else if (err.code === 2) msg = "Sinyal satelit GPS belum ditemukan. Pindah ke area yang tidak tertutup kanopi tebal/atap.";
-            else if (err.code === 3) msg = "Waktu tunggu GPS habis. Coba tekan Ambil Koordinat GPS lagi.";
+            if (err.code === 1)
+              msg =
+                "Izin lokasi ditolak. Aktifkan izin Lokasi (GPS) di Pengaturan HP.";
+            else if (err.code === 2)
+              msg = "Sinyal GPS belum ditemukan. Pindah ke area terbuka.";
+            else if (err.code === 3)
+              msg =
+                "Waktu tunggu GPS habis. Coba tekan Ambil Koordinat GPS lagi.";
             gpsError.textContent = msg;
             gpsError.classList.remove("hidden");
             stopGps();
           },
-          {
-            enableHighAccuracy: true,
-            timeout: 30000,
-            maximumAge: 0,
-          },
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 },
         );
       }
 
@@ -2388,7 +2288,9 @@ const JAVA_MOUNTAINS = [
           navigator.geolocation.clearWatch(watchId);
           watchId = null;
         }
-        btnStartGpsText.textContent = currentCoords ? "Perbarui Koordinat GPS" : "Ambil Koordinat GPS";
+        btnStartGpsText.textContent = currentCoords
+          ? "Perbarui Koordinat GPS"
+          : "Ambil Koordinat GPS";
         btnStopGps.disabled = true;
         gpsLiveDot.className = currentCoords
           ? "w-2.5 h-2.5 rounded-full bg-emerald-500"
@@ -2398,7 +2300,6 @@ const JAVA_MOUNTAINS = [
       btnStartGps.addEventListener("click", startGps);
       btnStopGps.addEventListener("click", stopGps);
 
-      // Copy SMS Text
       btnCopySms.addEventListener("click", async () => {
         const text = smsPreview.value;
         try {
@@ -2409,27 +2310,39 @@ const JAVA_MOUNTAINS = [
             document.execCommand("copy");
           }
           btnCopyText.textContent = "Tersalin! Siap Paste ✓";
-          setTimeout(() => (btnCopyText.textContent = "Salin Teks SMS (Siap Paste Manual)"), 2500);
+          setTimeout(
+            () =>
+              (btnCopyText.textContent = "Salin Teks SMS (Siap Paste Manual)"),
+            2500,
+          );
         } catch {
           smsPreview.select();
           document.execCommand("copy");
           btnCopyText.textContent = "Tersalin! ✓";
-          setTimeout(() => (btnCopyText.textContent = "Salin Teks SMS (Siap Paste Manual)"), 2500);
+          setTimeout(
+            () =>
+              (btnCopyText.textContent = "Salin Teks SMS (Siap Paste Manual)"),
+            2500,
+          );
         }
       });
 
-      // Init on load — jika sudah di-install PWA & punya data offline tersimpan, langsung buka Step 2 (siap darurat di gunung)
+      // Init on load
+      profileForm.reset();
       const savedGps = loadJSON(STORAGE_LAST_GPS, null);
       if (savedGps) {
         currentCoords = savedGps;
         renderCoords(savedGps);
       }
-      hydrateProfileUI();
-      if (pwaInstalled && isProfileSavedOffline(getProfile())) {
-        unlockAppAfterGps(savedGps ? savedGps.accuracy : undefined);
-        switchTab("emergency");
+      hydrateEmergencyUI();
+
+      if (isPwaApp) {
+        // Di mode PWA ter-install: hanya tampil Ambil GPS & Kirim SMS!
+        if (btnBackToThanks) btnBackToThanks.classList.add("hidden");
+        if (linkOpenWebExternal) linkOpenWebExternal.classList.remove("hidden");
+        goToStep("emergency");
       } else {
-        switchTab("profile");
+        goToStep("step1");
       }
     })();
   </script>

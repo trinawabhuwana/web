@@ -1,12 +1,13 @@
 // Service Worker — SOS & GPS Pendakian (Offline-First PWA)
 // KPA Trinawa Bhuwana SMAN 39 Jakarta
 
-const CACHE_NAME = "tnb-sos-pwa-v1";
+const CACHE_NAME = "tnb-sms-loc-pwa-v3";
 
 // URL relatif terhadap lokasi sw.js (bekerja di /web/ maupun root /)
 const PRECACHE_URLS = [
   "./sos",
   "./sos/",
+  "./sos?mode=pwa",
   "./sos-manifest.webmanifest",
   "./icons/sos-icon-192.png",
   "./icons/sos-icon-512.png",

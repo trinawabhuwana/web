@@ -12,6 +12,8 @@
 
 const SPREADSHEET_ID = "1tRNspv6PdSE5hIVqVQFVZqVWzuYIVw8HL4eMWYTCbT0";
 const PHOTO_FOLDER_ID = "1EwE4XngwULkUMx3JIWraJwqDETusvvam"; // Folder Google Drive Foto Close-Up Pendaki
+const GOOGLE_CLIENT_ID =
+  "761690198074-vdv26m7q36et3di1altjelu89j974705.apps.googleusercontent.com";
 const SHEET_PRA_PENDAKIAN = "Data_Pendakian";
 const SHEET_LOG_SOS = "Log_Koordinat_SOS";
 
@@ -27,17 +29,17 @@ function getTargetSpreadsheet() {
 }
 
 function authorizePermissions() {
-  // Jalankan fungsi ini SEKALI di editor Apps Script untuk memicu dialog izin Spreadsheet, MailApp, & Google Drive
+  // Jalankan fungsi ini SEKALI di editor Apps Script untuk memicu dialog izin Spreadsheet, Drive, & UrlFetchApp
   const ss = getTargetSpreadsheet();
   const folder = DriveApp.getFolderById(PHOTO_FOLDER_ID);
-  const quota = MailApp.getRemainingDailyQuota();
+  const res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo", { muteHttpExceptions: true });
   Logger.log(
     "OK! Spreadsheet: " +
       ss.getName() +
       " | Folder Foto: " +
       folder.getName() +
-      " | Sisa kuota email harian: " +
-      quota
+      " | UrlFetch HTTP: " +
+      res.getResponseCode()
   );
 }
 
@@ -54,7 +56,7 @@ function setupSheets() {
     "Timestamp Server",
     "Nama Pendaki",
     "No HP Pendaftar",
-    "Email (Terverifikasi OTP)",
+    "Email (Google SSO)",
     "Asal Kota",
     "Gunung",
     "Jalur / Basecamp",
@@ -62,8 +64,6 @@ function setupSheets() {
     "Nama Kontak 1",
     "No HP Darurat 2",
     "Nama Kontak 2",
-    "Jumlah Tim",
-    "Golongan Darah",
     "Tanggal Berangkat",
     "Tanggal Pulang",
     "Link Foto Close-Up (Drive)",
@@ -219,86 +219,54 @@ function handleCheckWaConfirm(data) {
   });
 }
 
-function handleSendOtp(data) {
-  const email = String(data.email || "").trim().toLowerCase();
-  const nama = String(data.nama || "Pendaki").trim();
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return jsonResponse({ status: "error", message: "Format email tidak valid." });
+function handleVerifyGoogleSso(data) {
+  const idToken = String(data.idToken || "").trim();
+  if (!idToken) {
+    return jsonResponse({ status: "error", message: "Google ID Token tidak ditemukan." });
   }
 
-  // Generate 6-digit OTP
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
-  const cache = CacheService.getScriptCache();
-  // Simpan selama 10 menit (600 detik)
-  cache.put("otp_" + email, otp, 600);
+  const res = UrlFetchApp.fetch(
+    "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken),
+    { muteHttpExceptions: true }
+  );
 
-  const subject = `Kode OTP Verifikasi Pendakian (${otp}) — SOS Trinawa Bhuwana`;
-  const htmlBody = `
-    <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #065143, #04342b); padding: 24px; text-align: center; color: #ffffff;">
-        <h1 style="margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 1px;">SOS &amp; GPS PENDAKIAN</h1>
-        <p style="margin: 4px 0 0; font-size: 12px; color: #FF8000; font-weight: bold;">KPA TRINAWA BHUWANA SMAN 39 JAKARTA</p>
-      </div>
-      <div style="padding: 24px; color: #334155; line-height: 1.6;">
-        <p style="margin-top: 0; font-size: 14px;">Halo <strong>${nama}</strong>,</p>
-        <p style="font-size: 13px;">Gunakan kode OTP berikut untuk memverifikasi email Anda sebelum menyimpan data pra-pendakian:</p>
-        <div style="margin: 20px 0; padding: 16px; background: #f8fafc; border: 2px dashed #065143; border-radius: 12px; text-align: center;">
-          <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #065143; font-family: monospace;">${otp}</span>
-        </div>
-        <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">Kode berlaku selama <strong>10 menit</strong>. Jangan bagikan kode ini kepada siapa pun.</p>
-      </div>
-    </div>
-  `;
-
-  MailApp.sendEmail({
-    to: email,
-    subject: subject,
-    htmlBody: htmlBody,
-  });
-
-  return jsonResponse({
-    status: "success",
-    type: "send_otp",
-    message: "Kode OTP 6 digit telah dikirim ke email Anda.",
-  });
-}
-
-function handleVerifyOtp(data) {
-  const email = String(data.email || "").trim().toLowerCase();
-  const inputOtp = String(data.otp || "").trim();
-
-  if (!email || !inputOtp) {
-    return jsonResponse({ status: "error", message: "Email dan kode OTP wajib diisi." });
-  }
-
-  const cache = CacheService.getScriptCache();
-  const savedOtp = cache.get("otp_" + email);
-
-  if (!savedOtp) {
+  if (res.getResponseCode() !== 200) {
     return jsonResponse({
       status: "error",
-      message: "Kode OTP sudah kedaluwarsa atau belum dikirim. Silakan kirim ulang OTP.",
+      message: "Token Google tidak valid atau kedaluwarsa. Silakan login Google ulang.",
     });
   }
 
-  if (savedOtp !== inputOtp) {
+  const info = JSON.parse(res.getContentText());
+  const email = String(info.email || "").trim().toLowerCase();
+  const emailVerified = info.email_verified === true || info.email_verified === "true";
+
+  if (!email || !emailVerified) {
     return jsonResponse({
       status: "error",
-      message: "Kode OTP salah. Periksa kembali inbox/spam email Anda.",
+      message: "Email pada akun Google Anda belum terverifikasi.",
     });
   }
 
-  // Buat token verifikasi sementara (berlaku 30 menit) & hapus OTP agar single-use
+  if (GOOGLE_CLIENT_ID && info.aud !== GOOGLE_CLIENT_ID) {
+    return jsonResponse({
+      status: "error",
+      message: "Client ID token Google tidak sesuai dengan aplikasi ini.",
+    });
+  }
+
+  // Simpan sesi verifikasi selama 30 menit
   const verifyToken = Utilities.getUuid();
-  cache.remove("otp_" + email);
+  const cache = CacheService.getScriptCache();
   cache.put("verified_" + email, verifyToken, 1800);
 
   return jsonResponse({
     status: "success",
-    type: "verify_otp",
+    type: "verify_google_sso",
+    email: email,
+    name: String(info.name || "").trim(),
     verifyToken: verifyToken,
-    message: "Email berhasil diverifikasi!",
+    message: "Akun Google berhasil diverifikasi!",
   });
 }
 
@@ -335,12 +303,8 @@ function doPost(e) {
   try {
     const data = JSON.parse(e.postData.contents);
 
-    if (data.action === "send_otp") {
-      return handleSendOtp(data);
-    }
-
-    if (data.action === "verify_otp") {
-      return handleVerifyOtp(data);
+    if (data.action === "verify_google_sso") {
+      return handleVerifyGoogleSso(data);
     }
 
     if (data.action === "create_wa_confirm") {
@@ -363,20 +327,7 @@ function doPost(e) {
       if (!email || !token || savedToken !== token) {
         return jsonResponse({
           status: "error",
-          message: "Verifikasi OTP email belum valid atau sudah kedaluwarsa. Silakan verifikasi ulang OTP.",
-        });
-      }
-
-      // Validasi server-side bahwa kedua nomor WA benar-benar sudah diklik konfirmasinya oleh penerima
-      const waRaw1 = data.waToken1 ? cache.get("wa_tok_" + String(data.waToken1).trim()) : null;
-      const waRaw2 = data.waToken2 ? cache.get("wa_tok_" + String(data.waToken2).trim()) : null;
-      const wa1 = waRaw1 ? JSON.parse(waRaw1) : null;
-      const wa2 = waRaw2 ? JSON.parse(waRaw2) : null;
-
-      if (!wa1 || wa1.status !== "confirmed" || !wa2 || wa2.status !== "confirmed") {
-        return jsonResponse({
-          status: "error",
-          message: "Kedua kontak darurat WA harus sudah mengklik link konfirmasi terlebih dahulu.",
+          message: "Sesi login Google belum valid atau kedaluwarsa. Silakan login Google ulang.",
         });
       }
 
@@ -420,8 +371,6 @@ function doPost(e) {
           data.targetName1 || "-",
           "'" + String(data.targetPhone2 || "-"),
           data.targetName2 || "-",
-          data.jumlahTim || "1",
-          data.golDarah || "-",
           data.tglNaik || "-",
           data.tglTurun || "-",
           photoUrl,
