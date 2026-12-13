@@ -107,10 +107,39 @@ const JAVA_MOUNTAINS = [
 
   <script is:inline>
     (() => {
+      const params = new URLSearchParams(window.location.search);
+      // Shortcut UAT: buka ?reset=1 untuk menghapus localStorage, cache PWA, & Service Worker lalu reload bersih
+      if (params.get("reset") === "1") {
+        (async () => {
+          try {
+            localStorage.removeItem("tnb_sos_profile_v1");
+            localStorage.removeItem("tnb_sos_profile_v2");
+            localStorage.removeItem("tnb_sos_profile_v3");
+            localStorage.removeItem("tnb_sos_last_gps_v1");
+            localStorage.removeItem("tnb_sos_logs_v1");
+            sessionStorage.clear();
+          } catch {}
+          try {
+            if ("caches" in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+          } catch {}
+          try {
+            if ("serviceWorker" in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.unregister()));
+            }
+          } catch {}
+          window.location.replace(window.location.pathname);
+        })();
+        return;
+      }
+
       const isPwa =
         window.matchMedia("(display-mode: standalone)").matches ||
         window.navigator.standalone === true ||
-        new URLSearchParams(window.location.search).get("mode") === "pwa";
+        params.get("mode") === "pwa";
       if (isPwa) {
         document.documentElement.classList.add("is-pwa-app");
       }
